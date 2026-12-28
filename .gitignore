@@ -1,0 +1,8 @@
+node_modules/
+dist/
+public/games/
+games/**/node_modules/
+games/**/dist/
+games/**/.drift-state.json
+*.local
+.DS_Store

@@ -1,0 +1,21 @@
+{
+  "name": "game-collection",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:games": "node scripts/build-games.mjs",
+    "build": "npm run build:games && vite build",
+    "preview": "vite preview",
+    "preview:site": "vite preview --host 127.0.0.1 --port 4173"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.1.0",
+    "vite": "^7.2.0"
+  }
+}
