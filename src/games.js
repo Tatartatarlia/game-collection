@@ -90,4 +90,11 @@ export const games = [
     tag: '肉鸽',
     accent: '#3e6d8c',
   },
+  {
+    id: 'hanoi',
+    title: '汉诺塔',
+    blurb: '可选 4 到 10 个圆盘，难度仍按柱子数量区分，完成后清除存档。',
+    tag: '解谜',
+    accent: '#3f7d6a',
+  },
 ]

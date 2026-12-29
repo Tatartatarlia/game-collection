@@ -19,6 +19,7 @@ const viteGames = [
   'flip-bottle',
   'milktea',
   'dada-rogue',
+  'hanoi',
 ]
 
 const backButton = `

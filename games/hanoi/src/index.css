@@ -1,0 +1,240 @@
+:root {
+  color-scheme: dark;
+  --bg: #142824;
+  --paper: #f3efe4;
+  --ink: #1c2824;
+  --muted: #5e6d68;
+  --accent: #d7a24a;
+  --line: rgba(243, 239, 228, 0.16);
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(800px 360px at 0% 0%, rgba(215, 162, 74, 0.16), transparent 55%),
+    var(--bg);
+  color: var(--paper);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.shell {
+  width: min(920px, calc(100% - 24px));
+  margin: 0 auto;
+  padding: 28px 0 72px;
+}
+
+.panel, .play {
+  background: rgba(12, 24, 22, 0.42);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 28px 22px;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--accent);
+  letter-spacing: 0.18em;
+  font-size: 13px;
+}
+
+h1 {
+  margin: 8px 0 10px;
+  font-size: clamp(32px, 6vw, 52px);
+}
+
+.lead, .hint, .status {
+  color: rgba(243, 239, 228, 0.78);
+  line-height: 1.7;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.actions button, .difficulty, .text-btn {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 10px 16px;
+  background: transparent;
+  color: var(--paper);
+}
+
+.actions button:disabled, .peg:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.primary {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #1c2420 !important;
+  font-weight: 700;
+}
+
+.disk-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.disk-picker button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 12px;
+  background: transparent;
+  color: var(--paper);
+}
+
+.disk-picker button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.disk-picker strong {
+  min-width: 1.5em;
+  text-align: center;
+  font-size: 22px;
+}
+
+.difficulty-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.difficulty {
+  display: flex;
+  justify-content: space-between;
+  border-radius: 16px;
+  text-align: left;
+}
+
+.difficulty span { color: rgba(243, 239, 228, 0.72); }
+
+.text-btn {
+  margin-top: 16px;
+}
+
+.confirm {
+  margin-top: 18px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.play-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: end;
+}
+
+.stats {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+}
+
+.stats div { text-align: right; }
+.stats dt { color: rgba(243, 239, 228, 0.62); font-size: 12px; }
+.stats dd { margin: 2px 0 0; font-size: 22px; font-weight: 700; }
+
+.board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--pegs), minmax(0, 1fr));
+  gap: 8px;
+  height: 340px;
+  margin-top: 18px;
+  padding: 12px 4px 28px;
+}
+
+.peg {
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.peg.selected .rod,
+.peg.selected .base {
+  background: var(--accent);
+}
+
+.rod {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  width: 10px;
+  height: 250px;
+  transform: translateX(-50%);
+  border-radius: 8px 8px 0 0;
+  background: #cbb892;
+}
+
+.base {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 10px;
+  height: 12px;
+  border-radius: 8px;
+  background: #a88858;
+}
+
+.disk {
+  position: absolute;
+  left: 50%;
+  height: 20px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  color: #1c2420;
+  font-size: 12px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+}
+
+.disk.flying {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+  transition-property: transform;
+  transition-timing-function: ease;
+}
+
+.peg-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -8px;
+  font-size: 12px;
+  color: rgba(243, 239, 228, 0.7);
+}
+
+.status { min-height: 1.7em; margin: 18px 0 0; }
+
+@media (max-width: 640px) {
+  .play-bar { flex-direction: column; align-items: start; }
+  .stats div { text-align: left; }
+  .board { height: 320px; }
+  .rod { height: 236px; }
+}
