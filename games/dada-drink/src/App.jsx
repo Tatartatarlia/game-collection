@@ -124,8 +124,8 @@ export default function App() {
               <p>
                 {runFinished(saved)
                   ? saved.outcome === 'clear'
-                    ? '三章已经全部赢下。只能新开一局，摩拉和卡牌等级会恢复为初始状态。'
-                    : '上一局已经输掉。新开一局会把摩拉和卡牌等级恢复为初始状态。'
+                    ? '三章已经全部赢下。只能新开一局，等级、手牌上限、摩拉和卡牌等级都会恢复为初始状态。'
+                    : '上一局已经输掉。新开一局会把等级、手牌上限、摩拉和卡牌等级恢复为初始状态。'
                   : '新开一局会覆盖当前进度。等级、摩拉和已强化的手牌会保留。'}
               </p>
               <button type="button" className="primary" onClick={() => startFresh(metaForNewRun(saved))}>
@@ -366,7 +366,7 @@ export default function App() {
             <h2>{state.outcome === 'clear' ? '达达利亚喝到认输' : '饱腹值到了上限'}</h2>
             <p>
               {runFinished(state)
-                ? `等级 ${state.level}。只能新开一局，摩拉和卡牌等级会恢复为初始状态。`
+                ? '只能新开一局。等级、手牌上限、摩拉和卡牌等级都会恢复为初始状态。'
                 : `等级 ${state.level}，摩拉 ${state.mora}。再开一局会保留这些进度。`}
             </p>
             <button type="button" className="primary" onClick={() => startFresh(metaForNewRun(state))}>

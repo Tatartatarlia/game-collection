@@ -631,7 +631,7 @@ export function nextAfterResult(state, rng) {
     return startDuel(metaOf(state), state.chapter, state.duel, rng)
   }
   if (state.outcome === 'lose') {
-    return { ...state, phase: 'ending', log: '这轮没撑住。等级和摩拉会留下来。' }
+    return { ...state, phase: 'ending', log: '这轮没撑住。再开一局会回到初始状态。' }
   }
   if (state.duel >= 3 && state.chapter >= 3) {
     return { ...state, phase: 'ending', outcome: 'clear', log: '三章都喝完了。达达利亚认输。' }
@@ -684,14 +684,8 @@ export function runFinished(state) {
   return Boolean(state && state.phase === 'ending' && (state.outcome === 'lose' || state.outcome === 'clear'))
 }
 
-export function metaAfterRunEnd(state) {
-  const fresh = createMeta()
-  return {
-    mora: fresh.mora,
-    xp: state.xp,
-    cardLevels: { ...fresh.cardLevels },
-    limitBonus: 0,
-  }
+export function metaAfterRunEnd() {
+  return createMeta()
 }
 
 export function metaForNewRun(state) {
