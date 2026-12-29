@@ -24,6 +24,7 @@ import {
   leaveShop,
   metaForNewRun,
   newRun,
+  runFinished,
   nextAfterResult,
   playOnCup,
   rerollOffer,
@@ -108,7 +109,7 @@ export default function App() {
           <h1>与达达利亚一起喝饮料</h1>
           <p>三杯里选一杯。甜度会变成饱腹值，先到上限的一方输掉。</p>
           <div className="menu-actions">
-            <button type="button" className="primary" disabled={!saved} onClick={continueRun}>
+            <button type="button" className="primary" disabled={!saved || runFinished(saved)} onClick={continueRun}>
               继续
             </button>
             <button type="button" onClick={() => (saved ? setConfirmNew(true) : startFresh())}>
@@ -121,8 +122,10 @@ export default function App() {
           {confirmNew && (
             <div className="confirm">
               <p>
-                {saved && saved.phase === 'ending' && saved.outcome === 'lose'
-                  ? '上一局已经输掉。新开一局会把摩拉和卡牌等级恢复为初始状态。'
+                {runFinished(saved)
+                  ? saved.outcome === 'clear'
+                    ? '三章已经全部赢下。只能新开一局，摩拉和卡牌等级会恢复为初始状态。'
+                    : '上一局已经输掉。新开一局会把摩拉和卡牌等级恢复为初始状态。'
                   : '新开一局会覆盖当前进度。等级、摩拉和已强化的手牌会保留。'}
               </p>
               <button type="button" className="primary" onClick={() => startFresh(metaForNewRun(saved))}>
@@ -362,8 +365,8 @@ export default function App() {
             <p className="eyebrow">{state.outcome === 'clear' ? '通关' : '本轮结束'}</p>
             <h2>{state.outcome === 'clear' ? '达达利亚喝到认输' : '饱腹值到了上限'}</h2>
             <p>
-              {state.outcome === 'lose'
-                ? `等级 ${state.level}。再开一局会把摩拉和卡牌等级恢复为初始状态。`
+              {runFinished(state)
+                ? `等级 ${state.level}。只能新开一局，摩拉和卡牌等级会恢复为初始状态。`
                 : `等级 ${state.level}，摩拉 ${state.mora}。再开一局会保留这些进度。`}
             </p>
             <button type="button" className="primary" onClick={() => startFresh(metaForNewRun(state))}>

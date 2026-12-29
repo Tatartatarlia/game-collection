@@ -680,7 +680,11 @@ export function metaOf(state) {
   }
 }
 
-export function metaAfterLoss(state) {
+export function runFinished(state) {
+  return Boolean(state && state.phase === 'ending' && (state.outcome === 'lose' || state.outcome === 'clear'))
+}
+
+export function metaAfterRunEnd(state) {
   const fresh = createMeta()
   return {
     mora: fresh.mora,
@@ -691,7 +695,7 @@ export function metaAfterLoss(state) {
 }
 
 export function metaForNewRun(state) {
-  if (state && state.phase === 'ending' && state.outcome === 'lose') return metaAfterLoss(state)
+  if (runFinished(state)) return metaAfterRunEnd(state)
   return state ? metaOf(state) : createMeta()
 }
 

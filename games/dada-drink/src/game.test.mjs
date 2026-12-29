@@ -10,9 +10,10 @@ import {
   deserialize,
   handLimit,
   levelFromXp,
-  metaAfterLoss,
+  metaAfterRunEnd,
   metaForNewRun,
   newRun,
+  runFinished,
   offerReward,
   playOnCup,
   playerLimit,
@@ -173,12 +174,14 @@ const lost = {
   limitBonus: 3,
   cardLevels: { check: 3, spice: 2, double: 2, push: 4 },
 }
-const restarted = metaAfterLoss(lost)
+const restarted = metaAfterRunEnd(lost)
 assert.equal(restarted.mora, 100)
 assert.deepEqual(restarted.cardLevels, { check: 1, spice: 1, double: 1, push: 1 })
 assert.equal(restarted.xp, 30)
 assert.equal(restarted.limitBonus, 0)
 assert.equal(metaForNewRun(lost).mora, 100)
-assert.equal(metaForNewRun({ ...lost, outcome: 'clear' }).mora, 240)
+assert.equal(runFinished({ ...lost, outcome: 'clear' }), true)
+assert.equal(metaForNewRun({ ...lost, outcome: 'clear' }).mora, 100)
+assert.deepEqual(metaForNewRun({ ...lost, outcome: 'clear' }).cardLevels, { check: 1, spice: 1, double: 1, push: 1 })
 
 console.log('dada drink tests passed')
