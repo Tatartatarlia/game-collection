@@ -10,6 +10,8 @@ import {
   deserialize,
   handLimit,
   levelFromXp,
+  metaAfterLoss,
+  metaForNewRun,
   newRun,
   offerReward,
   playOnCup,
@@ -161,5 +163,22 @@ let shop = { ...createMeta(), phase: 'shop', cardLevels: { check: 1, spice: 1, d
 shop = buyUpgrade(shop, 'check')
 assert.equal(shop.cardLevels.check, 2)
 assert.equal(shop.mora, 30)
+
+const lost = {
+  ...createMeta(),
+  phase: 'ending',
+  outcome: 'lose',
+  mora: 240,
+  xp: 30,
+  limitBonus: 3,
+  cardLevels: { check: 3, spice: 2, double: 2, push: 4 },
+}
+const restarted = metaAfterLoss(lost)
+assert.equal(restarted.mora, 100)
+assert.deepEqual(restarted.cardLevels, { check: 1, spice: 1, double: 1, push: 1 })
+assert.equal(restarted.xp, 30)
+assert.equal(restarted.limitBonus, 0)
+assert.equal(metaForNewRun(lost).mora, 100)
+assert.equal(metaForNewRun({ ...lost, outcome: 'clear' }).mora, 240)
 
 console.log('dada drink tests passed')

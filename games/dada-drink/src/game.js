@@ -680,6 +680,21 @@ export function metaOf(state) {
   }
 }
 
+export function metaAfterLoss(state) {
+  const fresh = createMeta()
+  return {
+    mora: fresh.mora,
+    xp: state.xp,
+    cardLevels: { ...fresh.cardLevels },
+    limitBonus: 0,
+  }
+}
+
+export function metaForNewRun(state) {
+  if (state && state.phase === 'ending' && state.outcome === 'lose') return metaAfterLoss(state)
+  return state ? metaOf(state) : createMeta()
+}
+
 export function newRun(meta, rng = Math.random) {
   return startDuel({ ...createMeta(), ...meta, limitBonus: meta.limitBonus || 0 }, 1, 1, rng)
 }

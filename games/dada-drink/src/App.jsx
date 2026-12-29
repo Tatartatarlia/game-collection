@@ -22,7 +22,7 @@ import {
   guessSweetest,
   handLimit,
   leaveShop,
-  metaOf,
+  metaForNewRun,
   newRun,
   nextAfterResult,
   playOnCup,
@@ -120,8 +120,12 @@ export default function App() {
           </div>
           {confirmNew && (
             <div className="confirm">
-              <p>新开一局会覆盖当前进度。等级、摩拉和已强化的手牌会保留。</p>
-              <button type="button" className="primary" onClick={() => startFresh(saved ? metaOf(saved) : createMeta())}>
+              <p>
+                {saved && saved.phase === 'ending' && saved.outcome === 'lose'
+                  ? '上一局已经输掉。新开一局会把摩拉和卡牌等级恢复为初始状态。'
+                  : '新开一局会覆盖当前进度。等级、摩拉和已强化的手牌会保留。'}
+              </p>
+              <button type="button" className="primary" onClick={() => startFresh(metaForNewRun(saved))}>
                 确认新开
               </button>
               <button type="button" onClick={() => setConfirmNew(false)}>
@@ -358,9 +362,11 @@ export default function App() {
             <p className="eyebrow">{state.outcome === 'clear' ? '通关' : '本轮结束'}</p>
             <h2>{state.outcome === 'clear' ? '达达利亚喝到认输' : '饱腹值到了上限'}</h2>
             <p>
-              等级 {state.level}，摩拉 {state.mora}。再开一局会保留这些进度。
+              {state.outcome === 'lose'
+                ? `等级 ${state.level}。再开一局会把摩拉和卡牌等级恢复为初始状态。`
+                : `等级 ${state.level}，摩拉 ${state.mora}。再开一局会保留这些进度。`}
             </p>
-            <button type="button" className="primary" onClick={() => startFresh(metaOf(state))}>
+            <button type="button" className="primary" onClick={() => startFresh(metaForNewRun(state))}>
               再来一轮
             </button>
           </div>
