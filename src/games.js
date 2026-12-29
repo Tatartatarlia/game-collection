@@ -104,4 +104,11 @@ export const games = [
     tag: '解谜',
     accent: '#c45368',
   },
+  {
+    id: 'dada-drink',
+    title: '与达达利亚一起喝饮料',
+    blurb: '三杯里选一杯，把达达利亚喝到饱腹上限。可出牌、存档，打完一轮自动保存。',
+    tag: '对弈',
+    accent: '#c45c48',
+  },
 ]
