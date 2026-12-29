@@ -97,4 +97,11 @@ export const games = [
     tag: '解谜',
     accent: '#3f7d6a',
   },
+  {
+    id: 'nectar-pour',
+    title: '甘露调饮',
+    blurb: '把杯中饮品倒成纯色。可撤销、提示和存档，完成后清除存档。',
+    tag: '解谜',
+    accent: '#c45368',
+  },
 ]

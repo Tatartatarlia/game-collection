@@ -20,6 +20,7 @@ const viteGames = [
   'milktea',
   'dada-rogue',
   'hanoi',
+  'nectar-pour',
 ]
 
 const backButton = `
