@@ -684,12 +684,62 @@ export function runFinished(state) {
   return Boolean(state && state.phase === 'ending' && (state.outcome === 'lose' || state.outcome === 'clear'))
 }
 
+export function closedRunSave(state) {
+  const meta = createMeta()
+  return {
+    ...meta,
+    chapter: state && state.outcome === 'clear' ? 3 : (state && state.chapter) || 1,
+    duel: (state && state.duel) || 1,
+    round: 1,
+    level: 1,
+    playerSat: 0,
+    tartSat: 0,
+    tartDrinks: 0,
+    playerLimit: playerLimit(1, 0),
+    tartLimit: tartagliaLimit(1, 1),
+    hand: [],
+    rule: null,
+    pendingRule: null,
+    unlocked: { water: false, rainbow: false, mirror: false },
+    mirrorSweet: 0,
+    phase: 'ending',
+    offer: [],
+    cups: [],
+    freeReroll: true,
+    reward: 0,
+    rewardNote: '',
+    selectedCard: null,
+    doublePicks: [],
+    pushReady: false,
+    guessUsed: false,
+    log: state && state.log ? state.log : '这轮已经结束。再开一局会回到初始状态。',
+    lastResult: null,
+    outcome: state && state.outcome === 'clear' ? 'clear' : 'lose',
+  }
+}
+
+export function legacyCarryover(state) {
+  if (!state || runFinished(state)) return false
+  const level = levelFromXp(Number(state.xp) || 0)
+  const chapter = Number(state.chapter) || 1
+  if (chapter <= 1 && level >= 6) return true
+  if (chapter <= 2 && level >= 11) return true
+  return false
+}
+
+export function normalizeLoadedSave(state) {
+  if (!state) return null
+  if (runFinished(state)) return closedRunSave(state)
+  if (legacyCarryover(state)) return null
+  return state
+}
+
 export function metaAfterRunEnd() {
   return createMeta()
 }
 
 export function metaForNewRun(state) {
-  if (runFinished(state)) return metaAfterRunEnd(state)
+  if (runFinished(state) || legacyCarryover(state)) return metaAfterRunEnd(state)
   return state ? metaOf(state) : createMeta()
 }
 

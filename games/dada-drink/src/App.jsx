@@ -24,6 +24,7 @@ import {
   leaveShop,
   metaForNewRun,
   newRun,
+  normalizeLoadedSave,
   runFinished,
   nextAfterResult,
   playOnCup,
@@ -39,7 +40,14 @@ const PORTRAIT = portrait
 function loadSave() {
   try {
     const raw = localStorage.getItem(SAVE_KEY)
-    return raw ? deserialize(raw) : null
+    const loaded = raw ? deserialize(raw) : null
+    const normalized = normalizeLoadedSave(loaded)
+    if (!normalized) {
+      localStorage.removeItem(SAVE_KEY)
+      return null
+    }
+    localStorage.setItem(SAVE_KEY, serialize(normalized))
+    return normalized
   } catch {
     return null
   }
@@ -47,7 +55,12 @@ function loadSave() {
 
 function writeSave(state) {
   if (!state || state.phase === 'menu') return
-  localStorage.setItem(SAVE_KEY, serialize(state))
+  const normalized = normalizeLoadedSave(state)
+  if (!normalized) {
+    localStorage.removeItem(SAVE_KEY)
+    return
+  }
+  localStorage.setItem(SAVE_KEY, serialize(normalized))
 }
 
 function drinkTone(sweet) {

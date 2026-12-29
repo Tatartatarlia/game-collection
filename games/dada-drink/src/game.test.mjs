@@ -10,9 +10,11 @@ import {
   deserialize,
   handLimit,
   levelFromXp,
+  legacyCarryover,
   metaAfterRunEnd,
   metaForNewRun,
   newRun,
+  normalizeLoadedSave,
   runFinished,
   offerReward,
   playOnCup,
@@ -185,5 +187,50 @@ assert.equal(runFinished({ ...lost, outcome: 'clear' }), true)
 assert.equal(metaForNewRun({ ...lost, outcome: 'clear' }).mora, 100)
 assert.equal(metaForNewRun({ ...lost, outcome: 'clear' }).xp, 0)
 assert.deepEqual(metaForNewRun({ ...lost, outcome: 'clear' }).cardLevels, { check: 1, spice: 1, double: 1, push: 1 })
+
+const clearedSave = normalizeLoadedSave({
+  ...lost,
+  outcome: 'clear',
+  chapter: 3,
+  duel: 3,
+  level: 11,
+  xp: 520,
+})
+assert.equal(clearedSave.phase, 'ending')
+assert.equal(clearedSave.outcome, 'clear')
+assert.equal(clearedSave.xp, 0)
+assert.equal(clearedSave.level, 1)
+assert.equal(clearedSave.mora, 100)
+assert.equal(runFinished(clearedSave), true)
+
+const leftover = {
+  ...createMeta(),
+  phase: 'offer',
+  chapter: 1,
+  duel: 1,
+  round: 1,
+  level: 11,
+  xp: 520,
+  mora: 100,
+  limitBonus: 0,
+  cardLevels: { check: 1, spice: 1, double: 1, push: 1 },
+}
+assert.equal(legacyCarryover(leftover), true)
+assert.equal(normalizeLoadedSave(leftover), null)
+assert.equal(metaForNewRun(leftover).xp, 0)
+assert.equal(metaForNewRun(leftover).mora, 100)
+
+const midRun = {
+  ...createMeta(),
+  phase: 'offer',
+  chapter: 2,
+  duel: 1,
+  level: 4,
+  xp: 80,
+  mora: 180,
+}
+assert.equal(legacyCarryover(midRun), false)
+assert.equal(normalizeLoadedSave(midRun).xp, 80)
+assert.equal(metaForNewRun(midRun).xp, 80)
 
 console.log('dada drink tests passed')
