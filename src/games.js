@@ -139,4 +139,11 @@ export const games = [
     tag: '技巧',
     accent: '#e8875a',
   },
+  {
+    id: 'pillow-fight',
+    title: '枕头大战',
+    blurb: '和达达利亚比拼五局，猜拳、数色卡、掷骰子，看准结果抢先攻防。',
+    tag: '对弈',
+    accent: '#c96a8a',
+  },
 ]
