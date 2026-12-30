@@ -102,6 +102,7 @@ export default function App() {
     offline.gained ? `离开期间收集了 ${offline.gained} 根羽毛。` : unlocked.state.message,
   )
   const [unlockPopup, setUnlockPopup] = useState(unlocked.newly[0] || null)
+  const [confirmReset, setConfirmReset] = useState(false)
   const canvasRef = useRef(null)
   const stateRef = useRef(state)
   const chicksRef = useRef(makeFlock(unlocked.state))
@@ -157,6 +158,22 @@ export default function App() {
 
   function note(message) {
     setToast(message)
+  }
+
+  function resetPark() {
+    const fresh = createState()
+    stateRef.current = fresh
+    setState(fresh)
+    setPanel('upgrade')
+    setUnlockPopup(null)
+    setConfirmReset(false)
+    chicksRef.current = makeFlock(fresh)
+    magnetRef.current = { x: 280, y: 220, active: false }
+    feathersRef.current = []
+    trainRef.current = { t: 0, carrying: null }
+    seenUnlocks.current = new Set(['normal'])
+    localStorage.setItem(SAVE_KEY, serialize(fresh))
+    note('乐园已经回到初始状态。')
   }
 
   function applyState(next, message) {
@@ -350,7 +367,10 @@ export default function App() {
           <p className="eyebrow">增量乐园</p>
           <h1>小黄鸡乐园</h1>
         </div>
-        <div className="wallet">羽毛 {state.feathers}</div>
+        <div className="hero-actions">
+          <div className="wallet">羽毛 {state.feathers}</div>
+          <button type="button" className="reset" onClick={() => setConfirmReset(true)}>重置乐园</button>
+        </div>
       </header>
 
       <main className="layout">
@@ -468,6 +488,7 @@ export default function App() {
               <p>磁铁吸力、双倍概率和吸引范围都有本阶上限。升到上限后，需要先升级磁铁，才能继续强化。</p>
               <p>羽毛用来强化磁铁、解锁新小鸡和天赋。天赋可以反复升级，小鸡也会陆续加入。</p>
               <p>进度会自动保存，随时可以返回合辑。离开后再回来，也会结算一小段离线收益。</p>
+              <p>重置乐园会清空羽毛、磁铁、小鸡和天赋，回到刚开始的状态。</p>
             </div>
           )}
         </aside>
@@ -482,6 +503,19 @@ export default function App() {
             <h2>{unlockPopup.name}</h2>
             <p>{unlockPopup.text}</p>
             <button type="button" onClick={() => setUnlockPopup(null)}>太棒了！</button>
+          </div>
+        </div>
+      )}
+
+      {confirmReset && (
+        <div className="overlay">
+          <div className="dialog">
+            <h2>重置乐园？</h2>
+            <p>羽毛、磁铁、小鸡和天赋都会回到初始状态，当前进度不会保留。</p>
+            <div className="dialog-actions">
+              <button type="button" onClick={() => setConfirmReset(false)}>取消</button>
+              <button type="button" className="danger" onClick={resetPark}>确认重置</button>
+            </div>
           </div>
         </div>
       )}
