@@ -182,7 +182,7 @@ function redistribute(board, g, k, to) {
   const left = () => [...pool.values()].filter((a) => a.length).sort((a, b) => b.length - a.length)
   const pick = (items) => {
     const own = (i) => items.filter((it) => it.from === i).length
-    return open().sort((a, b) => own(b) - own(a))[0]
+    return open().sort((a, b) => own(b) - own(a) || a - b)[0]
   }
   const need = left().reduce((n, a) => n + Math.ceil(a.length / CAP), 0)
   const tight = need > g.length
@@ -194,7 +194,7 @@ function redistribute(board, g, k, to) {
   for (const items of rest) {
     while (items.length) {
       const room = (i) => CAP - dest.get(i).length
-      const i = open().length ? pick(items) : g.slice().sort((a, b) => room(b) - room(a))[0]
+      const i = open().length ? pick(items) : g.slice().sort((a, b) => room(b) - room(a) || a - b)[0]
       take(i, items, room(i))
     }
   }
@@ -209,7 +209,7 @@ function redistribute(board, g, k, to) {
 }
 
 // 放置后反复结算，返回每一步动画所需的信息
-function resolve(board, rng = Math.random) {
+function resolve(board) {
   const steps = []
   for (let guard = 0; guard < 60; guard++) {
     const options = [], visited = new Set()
@@ -223,8 +223,16 @@ function resolve(board, rng = Math.random) {
       }
     }
     if (!options.length) break
-    const { k, g } = options[ri(options.length, rng)]
-    const to = g[ri(g.length, rng)]
+    // 优先处理"同类物品最集中"的合并组（组内最大单托盘占比高），减少物品搬家
+    const focus = (opt) => {
+      const total = opt.g.reduce((n, i) => n + count(board[i], opt.k), 0)
+      const maxTray = Math.max(...opt.g.map((i) => count(board[i], opt.k)))
+      return total ? maxTray / total : 0
+    }
+    options.sort((a, b) => focus(b) - focus(a) || b.g.length - a.g.length || Math.min(...a.g) - Math.min(...b.g))
+    const { k, g } = options[0]
+    // 同类物品集中到已有该类最多的托盘（并列时取位置靠前的），而不是随机分配
+    const to = g.slice().sort((a, b) => count(board[b], k) - count(board[a], k) || a - b)[0]
     for (let round = 0; round < 4; round++) {
       const before = g.filter((j) => board[j])
       const { moves, again } = redistribute(board, g, k, to)
@@ -247,7 +255,7 @@ function place(game, h, i, rng = Math.random) {
   if (!game.hand[h] || game.board[i] || status(game) !== 'play') return null
   game.board[i] = game.hand[h].slice()
   game.hand[h] = null
-  const steps = resolve(game.board, rng)
+  const steps = resolve(game.board)
   game.packed += steps.filter((s) => s.type === 'pack').length
   if (game.hand.every((t) => !t)) game.hand = makeHand(game, rng)
   return steps
@@ -459,7 +467,7 @@ function askReset() {
 function rules(back, extra = []) {
   modal(`<h1>打包礼物</h1><ol>
   <li>底栏每次给出 3 个托盘，拖到棋盘空格上，也可以先点托盘再点空格。3 个都放完才会换下一批。</li>
-  <li>上下左右相邻的托盘里有同类物品时，这类物品会随机集中到其中一个托盘，其他物品移到参与合并的别的托盘，让每个托盘只装一类。剩下的物品会从第一格起依次排好。</li>
+  <li>上下左右相邻的托盘里有同类物品时，这类物品会优先集中到同类物品最多的托盘，其他物品移到参与合并的别的托盘，让每个托盘只装一类。剩下的物品会从第一格起依次排好。</li>
   <li>一个托盘集齐 6 个同类物品，就会自动打包成礼品盒。</li>
   <li>打包后或被搬空的托盘会消失，空出位置。</li>
   <li>关卡模式完成指定数量的礼品即可过关；棋盘放满则失败。</li>
