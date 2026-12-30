@@ -118,4 +118,11 @@ export const games = [
     tag: '消除',
     accent: '#4f8fb3',
   },
+  {
+    id: 'chick-park',
+    title: '小黄鸡乐园',
+    blurb: '用磁铁吸引小黄鸡去坐滑梯，收集羽毛并不断强化乐园。进度会自动保存。',
+    tag: '培育',
+    accent: '#e2b23a',
+  },
 ]
