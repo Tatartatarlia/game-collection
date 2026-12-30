@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   PAID_SKILL_LIMIT,
   SAVE_KEY,
@@ -68,12 +68,19 @@ export default function App() {
   const [toast, setToast] = useState('')
   const boardRef = useRef(null)
   const dragRef = useRef(null)
+  const recordsRef = useRef(null)
 
   const tray = useMemo(() => trayStatus(run.board, run.tray), [run.board, run.tray])
 
   useEffect(() => {
     writeSave({ meta, run })
   }, [meta, run])
+
+  // 打开记录或新增记录时，滚动到最新的一条
+  useLayoutEffect(() => {
+    const list = recordsRef.current
+    if (list) list.scrollTop = list.scrollHeight
+  }, [tab, run.records])
 
   useEffect(() => {
     if (!toast) return undefined
@@ -256,7 +263,7 @@ export default function App() {
                 </table>
               </>
             ) : (
-              <ol className="records">
+              <ol className="records" ref={recordsRef}>
                 {run.records.length === 0 && <li>还没有得分记录。</li>}
                 {run.records.map((item, index) => (
                   <li key={`${item.note}-${index}`}>

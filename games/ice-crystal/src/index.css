@@ -137,7 +137,7 @@ button {
 
 .records {
   margin: 0;
-  padding-left: 18px;
+  padding-left: 2.8em;
   max-height: 240px;
   overflow: auto;
   font-size: 13px;
