@@ -14,7 +14,6 @@ export const SPIKE_H = 26
 export const START_OFFSET = 110
 export const VOID_Y = -170
 export const RESPAWN_DELAY = 0.7
-const LAND_TOLERANCE = 44
 
 export const SHAPES = [
   { id: 'loaf', name: '软面包', h: 30 },
@@ -223,7 +222,7 @@ function onGround(run, x) {
   return run.segments.some((s) => x >= s.startX - 6 && x <= s.endX + 6)
 }
 
-// 刀从上方落到食物顶面时开始切，随后一路向下切穿这一列
+// 刀下落时只切它下方的食物，上方的食物留在原处
 function chopColumns(run, prevY) {
   const k = run.knife
   const seg = currentSegment(run)
@@ -231,12 +230,10 @@ function chopColumns(run, prevY) {
     if (Math.abs(col.x - k.x) > col.w / 2 + 12) continue
     const top = columnTop(col)
     if (top <= 0 || k.y > top) continue
-    if (prevY < top - LAND_TOLERANCE) continue
-    // 只有从上方落下、或正在下落途中碰到食物才会切开
-    if (prevY < 0) continue
     for (let i = col.pieces.length - 1; i >= 0; i--) {
       const p = col.pieces[i]
-      if (p.cut) continue
+      // 刀口卡在某块中间时，按这块食物的大半在刀下还是刀上判断
+      if (p.cut || prevY < p.y + p.h / 2) continue
       if (p.y + p.h < k.y) break
       p.cut = true
       run.cutCount++
@@ -345,7 +342,7 @@ export function serialize({ meta, run }) {
       maxCombo: run.maxCombo,
       farthest: run.farthest,
       fails: run.fails,
-      cut: seg.columns.map((c) => c.pieces.filter((p) => p.cut).length),
+      cut: seg.columns.map((c) => c.pieces.map((p) => (p.cut ? '1' : '0')).join('')),
     }
   }
   return JSON.stringify({ v: 1, meta: updateMeta(meta, run), run: saved })
@@ -373,7 +370,13 @@ export function deserialize(raw) {
   }
   const seg = makeSegment(r.seed, r.seg, r.startX)
   seg.columns.forEach((c, i) => {
-    const n = Math.min(c.pieces.length, num(r.cut?.[i]))
+    const saved = r.cut?.[i]
+    if (typeof saved === 'string') {
+      c.pieces.forEach((p, j) => { p.cut = saved[j] === '1' })
+      return
+    }
+    // 旧存档只记录从顶部切掉的块数
+    const n = Math.min(c.pieces.length, num(saved))
     for (let j = 0; j < n; j++) c.pieces[c.pieces.length - 1 - j].cut = true
   })
   let x = num(r.x, seg.startX + START_OFFSET)

@@ -81,6 +81,26 @@ const run = (r, seconds) => { for (let t = 0; t < seconds; t += 1 / 120) step(r,
   assert.equal(loaded.run.cutCount, r.cutCount)
   assert.equal(loaded.meta.bestScore, r.score)
   assert.ok(currentSegment(loaded.run).columns[0].pieces.every((p) => p.cut))
+  const old = JSON.parse(serialize({ meta: createMeta(), run: r }))
+  old.run.cut[0] = 1
+  const legacy = currentSegment(deserialize(JSON.stringify(old)).run).columns[0].pieces
+  assert.ok(legacy.at(-1).cut && !legacy[0].cut)
+}
+
+// 在一列食物中间开始下落：只切下方，上方保持原样
+for (const useSlam of [false, true]) {
+  const r = createRun(7)
+  const col = currentSegment(r).columns[0]
+  const top = columnTop(col)
+  const y = col.pieces[2].y
+  Object.assign(r.knife, { x: col.x, y, vy: 0, grounded: false, jumps: 1 })
+  if (useSlam) slam(r)
+  run(r, 0.6)
+  const expected = col.pieces.map((_, i) => i < 2)
+  assert.deepEqual(col.pieces.map((p) => p.cut), expected)
+  assert.equal(columnTop(col), top)
+  const loaded = deserialize(serialize({ meta: createMeta(), run: r }))
+  assert.deepEqual(currentSegment(loaded.run).columns[0].pieces.map((p) => p.cut), expected)
 }
 
 // 碰刺
