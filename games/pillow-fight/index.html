@@ -124,11 +124,12 @@ footer { min-height:clamp(110px,19vh,170px); display:flex; flex-direction:column
 .pillow-btn kbd { position:absolute; bottom:-4px; font:700 11px sans-serif; color:var(--ink); background:#fff6ea; border-radius:4px; padding:0 5px; }
 @media (pointer:coarse) { .pillow-btn kbd { display:none; } }
 
-.overlay { position:fixed; inset:0; z-index:20; background:rgba(40,25,60,.6); display:grid; place-items:center; padding:16px; }
-.modal { position:relative; width:min(460px,100%); max-height:100%; display:flex; flex-direction:column; background:linear-gradient(#7d6aa8,#5f4f8c); color:#fff; border:3px solid #e9c8f5; border-radius:24px; box-shadow:0 0 0 5px rgba(233,200,245,.35),0 12px 30px rgba(0,0,0,.4); padding:20px 18px; text-align:center; animation:pop .3s; }
+.overlay { position:fixed; inset:0; z-index:20; background:rgba(40,25,60,.6); display:grid; grid-template:minmax(0,1fr)/minmax(0,1fr); place-items:center; padding:16px; }
+.modal { position:relative; width:min(460px,100%); max-height:100%; min-height:0; display:flex; flex-direction:column; background:linear-gradient(#7d6aa8,#5f4f8c); color:#fff; border:3px solid #e9c8f5; border-radius:24px; box-shadow:0 0 0 5px rgba(233,200,245,.35),0 12px 30px rgba(0,0,0,.4); padding:20px 18px; text-align:center; animation:pop .3s; }
 .modal h1 { font-size:clamp(28px,5vh,40px); color:#ffe08a; text-shadow:0 3px 0 #b5652e,0 0 14px rgba(255,200,100,.6); margin-bottom:10px; flex:none; }
 .modal .close { position:absolute; right:10px; top:8px; background:none; color:#fff; font-size:28px; width:40px; height:40px; }
-.scroll { overflow-y:auto; text-align:left; line-height:1.65; font-size:15px; min-height:0; }
+.scroll { flex:1 1 auto; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; padding-right:6px; text-align:left; line-height:1.65; font-size:15px; min-height:0; }
+.final-list { touch-action:pan-y; overscroll-behavior:contain; }
 .box { border:1.5px solid #d9b77a; border-radius:8px; padding:10px 14px; margin-bottom:10px; background:rgba(40,30,80,.2); }
 .box h3 { color:#ffe08a; text-align:center; margin-bottom:4px; }
 .box em { font-style:normal; color:#ffc46b; font-weight:700; }
