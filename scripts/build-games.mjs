@@ -100,7 +100,7 @@ fs.copyFileSync(honeySrc, path.join(honeyOut, 'index.html'))
 prepareHtml(path.join(honeyOut, 'index.html'))
 
 // 自带返回按钮的单文件游戏
-for (const id of ['pillow-fight']) {
+for (const id of ['pillow-fight', 'gift-pack']) {
   const outDir = path.join(outRoot, id)
   fs.mkdirSync(outDir, { recursive: true })
   fs.copyFileSync(path.join(root, 'games', id, 'index.html'), path.join(outDir, 'index.html'))

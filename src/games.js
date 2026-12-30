@@ -146,4 +146,11 @@ export const games = [
     tag: '对弈',
     accent: '#c96a8a',
   },
+  {
+    id: 'gift-pack',
+    title: '打包礼物',
+    blurb: '把托盘摆上棋盘，让相邻的同类物品合到一起，集齐六个打包成礼品。',
+    tag: '消除',
+    accent: '#9c4a3c',
+  },
 ]

@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#9c4a3c">
+<title>打包礼物</title>
+<style>
+:root { --red:#9c4a3c; --deep:#6e2f27; --gold:#e8c48a; --cream:#f6eee2; }
+* { box-sizing:border-box; margin:0; padding:0; }
+html, body { height:100%; overflow:hidden; }
+body { font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif; background:#e4d6c2; color:var(--deep); user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; touch-action:none; }
+button { font:inherit; cursor:pointer; border:0; color:inherit; }
+[hidden] { display:none !important; }
+#app { --w:min(100vw, 720px, 66dvh); width:var(--w); height:100dvh; margin:0 auto; display:flex; flex-direction:column; background:linear-gradient(#f8f1e6,#efe3d2); box-shadow:0 0 30px rgba(90,50,30,.25); position:relative; }
+header { flex:none; display:flex; align-items:center; gap:8px; padding:max(10px,env(safe-area-inset-top)) 10px 12px; color:#fff3dc; background:linear-gradient(#b8624a,#8a3b30); border-bottom:6px solid #c99a78; box-shadow:0 4px 8px rgba(90,40,20,.25); }
+.hbtn { flex:none; background:rgba(255,240,220,.18); border:1px solid rgba(255,230,190,.5); color:#fff3dc; border-radius:999px; padding:6px 11px; font-size:14px; text-decoration:none; white-space:nowrap; }
+.goal { flex:1; text-align:center; min-width:0; }
+.goal small { display:block; opacity:.85; font-size:12px; }
+.goal strong { font-size:clamp(14px,4.2vw,19px); white-space:nowrap; }
+.goal b { color:#ffd98a; }
+.bar { height:5px; background:rgba(0,0,0,.25); border-radius:3px; margin-top:5px; overflow:hidden; }
+.bar i { display:block; height:100%; width:0; background:#ffd98a; transition:width .4s; }
+.goal.bump strong { animation:bump .4s; display:inline-block; }
+main { flex:1; min-height:0; container-type:size; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:8px; }
+#board { --c:min(24cqw, 30cqh); display:grid; grid-template-columns:repeat(4,var(--c)); grid-auto-rows:calc(var(--c)*.7); gap:calc(var(--c)*.03); }
+.cell { background:#e2d5c6; border-radius:6px; position:relative; }
+.cell.over { background:#f3d39a; box-shadow:inset 0 0 0 2px #d79a45; }
+.tray { position:absolute; inset:0; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(2,1fr); gap:2px; padding:3px; background:#7c3a31; border:2px solid var(--gold); border-radius:7px; box-shadow:0 3px 0 #5e2a23,0 5px 8px rgba(60,20,10,.25); container-type:size; }
+.slot { background:#a5564a; border-radius:4px; display:grid; place-items:center; box-shadow:inset 0 1px 3px rgba(60,20,10,.4); min-height:0; min-width:0; }
+.item { font-size:min(22cqw,32cqh); line-height:1; pointer-events:none; }
+.tray.in { animation:drop .25s ease-out; }
+.tray.out { animation:out .25s forwards; }
+.tray.pack { animation:pack .35s forwards; }
+.tip { font-size:14px; color:#9a7a62; text-align:center; min-height:1.4em; }
+footer { flex:none; display:grid; grid-template-columns:repeat(3,1fr); gap:calc(var(--w)*.04); padding:calc(var(--w)*.05) calc(var(--w)*.04) max(calc(var(--w)*.05),env(safe-area-inset-bottom)); background:radial-gradient(circle at 50% 120%,transparent 0 30px,rgba(255,255,255,.12) 31px 34px,transparent 35px) 0 0/90px 60px,#dcae7c; border-top:4px solid #c08a58; }
+.hold { aspect-ratio:1/.7; position:relative; border-radius:8px; background:rgba(120,70,30,.12); cursor:grab; touch-action:none; }
+.hold.sel .tray { transform:translateY(-8px); box-shadow:0 0 0 3px #fff3c4,0 10px 12px rgba(60,20,10,.35); }
+.hold.drag .tray { opacity:.25; }
+.ghost { position:fixed; left:0; top:0; z-index:30; pointer-events:none; }
+.ghost .tray { box-shadow:0 12px 18px rgba(60,20,10,.4); }
+.flyer { position:fixed; left:0; top:0; z-index:20; pointer-events:none; line-height:1; translate:-50% -50%; }
+.overlay { position:fixed; inset:0; z-index:40; background:rgba(60,30,20,.55); display:grid; grid-template:minmax(0,1fr)/minmax(0,1fr); place-items:center; padding:16px; }
+.modal { width:min(400px,100%); max-height:100%; overflow-y:auto; touch-action:pan-y; background:var(--cream); border:3px solid var(--gold); border-radius:16px; padding:22px; text-align:center; animation:drop .25s; }
+.modal h1 { font-size:28px; color:var(--red); margin-bottom:10px; }
+.modal .big { font-size:56px; }
+.modal p, .modal li { line-height:1.7; margin-bottom:8px; }
+.modal ol { text-align:left; padding-left:1.3em; font-size:15px; }
+.levels { display:grid; gap:8px; margin:14px 0; }
+.levels button { display:flex; justify-content:space-between; padding:10px 14px; border-radius:10px; background:#ecdcc6; font-weight:700; }
+.levels button:disabled { opacity:.45; cursor:default; }
+.levels button.cur { outline:2px solid var(--red); }
+.levels button.endless { background:#f3cf8f; margin-bottom:6px; }
+.actions { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:14px; }
+.btn { background:var(--red); color:#fff3dc; padding:10px 22px; border-radius:999px; font-weight:700; border:2px solid var(--gold); }
+.btn.alt { background:#e6d3b8; color:var(--deep); border-color:#d2b48c; }
+@keyframes drop { from { transform:scale(.85); opacity:0; } }
+@keyframes out { to { transform:scale(.7); opacity:0; } }
+@keyframes pack { 50% { transform:scale(1.12); filter:brightness(1.4); } to { transform:scale(.3); opacity:0; } }
+@keyframes bump { 50% { transform:scale(1.2); } }
+@media (orientation:landscape) and (max-height:560px) {
+  #app { --w:100vw; display:grid; grid-template-columns:1fr minmax(150px,26vw); grid-template-rows:auto 1fr; }
+  header { grid-column:1/3; padding-top:6px; padding-bottom:6px; }
+  footer { grid-template-columns:1fr; align-content:center; border-top:0; border-left:4px solid #c08a58; padding:12px; gap:12px; }
+  .hold { width:min(100%, 30dvh); justify-self:center; }
+  .tip { display:none; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a class="hbtn" href="../../">返回</a>
+    <div class="goal" id="goal"><small id="lv"></small><strong><span id="label"></span><b id="prog"></b></strong><div class="bar" id="barbox"><i id="bar"></i></div></div>
+    <button class="hbtn" id="menu">菜单</button>
+  </header>
+  <main><div id="board"></div><p class="tip" id="tip"></p></main>
+  <footer id="hand"></footer>
+</div>
+<div class="overlay" id="overlay" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+
+<script id="logic">
+const N = 4, CAP = 6, HAND = 3
+const ITEMS = [
+  { icon: '🍊', name: '橘子' }, { icon: '🍵', name: '清茶' }, { icon: '🥮', name: '月饼' },
+  { icon: '🧧', name: '红包' }, { icon: '💎', name: '宝石' }, { icon: '🍑', name: '蜜桃' }, { icon: '🍇', name: '葡萄' },
+]
+const LEVELS = [
+  { goal: 5, kinds: 4, mix: 0.1 }, { goal: 8, kinds: 5, mix: 0.3 }, { goal: 10, kinds: 6, mix: 0.45 },
+  { goal: 15, kinds: 6, mix: 0.6 }, { goal: 20, kinds: 7, mix: 0.7 },
+]
+const ENDLESS = -1
+// 无限模式随打包数量逐渐增加种类和混装比例
+const infoOf = (game) => game.level === ENDLESS
+  ? { goal: Infinity, kinds: Math.min(ITEMS.length, 4 + Math.floor(game.packed / 8)), mix: Math.min(0.8, 0.2 + game.packed * 0.02) }
+  : LEVELS[Math.min(game.level, LEVELS.length - 1)]
+const ri = (n, rng) => Math.floor(rng() * n)
+
+const count = (t, k) => t.filter((x) => x === k).length
+const kindsIn = (t) => [...new Set(t.filter((x) => x !== null))]
+const fill = (items) => [...items, ...Array(CAP - items.length).fill(null)]
+// 同类挨在一起，从第一格起依次排满
+const tidy = (t) => fill(kindsIn(t).flatMap((k) => Array(count(t, k)).fill(k)))
+
+// 同一时间场上每种物品只和一种物品混装，保证合并后每个托盘都能只装一类
+function pairsOf(trays) {
+  const pairs = new Map()
+  for (const t of trays) {
+    const ks = t ? kindsIn(t) : []
+    if (ks.length === 2) { pairs.set(ks[0], ks[1]); pairs.set(ks[1], ks[0]) }
+  }
+  return pairs
+}
+function makeTray({ kinds, mix }, pairs, rng = Math.random) {
+  const a = ri(kinds, rng)
+  let b = pairs.get(a)
+  if (b === undefined) {
+    const free = Array.from({ length: kinds }, (_, i) => i).filter((i) => i !== a && !pairs.has(i))
+    if (free.length) b = free[ri(free.length, rng)]
+  }
+  if (b !== undefined && rng() < mix) {
+    pairs.set(a, b); pairs.set(b, a)
+    return fill([...Array(1 + ri(3, rng)).fill(a), ...Array(1 + ri(2, rng)).fill(b)])
+  }
+  return fill(Array(1 + ri(4, rng)).fill(a))
+}
+function makeHand(game, rng) {
+  const pairs = pairsOf(game.board)
+  return Array.from({ length: HAND }, () => makeTray(infoOf(game), pairs, rng))
+}
+function newGame(level, rng) {
+  const game = { level, board: Array(N * N).fill(null), hand: [], packed: 0 }
+  game.hand = makeHand(game, rng)
+  return game
+}
+// 整理旧存档
+function upgrade(game) {
+  const pairs = new Map()
+  const fix = (t) => {
+    if (!t) return t
+    const ks = kindsIn(t)
+    if (ks.length > 1) {
+      const [a, b] = ks
+      if (ks.length > 2 || (pairs.get(a) ?? b) !== b || (pairs.get(b) ?? a) !== a) return fill(Array(Math.min(CAP - 1, CAP - count(t, null))).fill(a))
+      pairs.set(a, b); pairs.set(b, a)
+    }
+    return tidy(t)
+  }
+  game.board = game.board.map(fix); game.hand = game.hand.map(fix)
+  return game
+}
+
+function neighbors(i) {
+  const r = Math.floor(i / N), c = i % N, out = []
+  if (r > 0) out.push(i - N); if (r < N - 1) out.push(i + N)
+  if (c > 0) out.push(i - 1); if (c < N - 1) out.push(i + 1)
+  return out
+}
+function group(board, start, k) {
+  const seen = [start]
+  for (let i = 0; i < seen.length; i++)
+    for (const j of neighbors(seen[i]))
+      if (!seen.includes(j) && board[j] && board[j].includes(k)) seen.push(j)
+  return seen
+}
+const clone = (b) => b.map((t) => (t ? t.slice() : null))
+
+// 把 g 这些格子里的物品按类分盘，k 类放进 to。返回是否还有暂存的混装托盘
+function redistribute(board, g, k, to) {
+  const pool = new Map([[k, []]])
+  for (const i of g) (board[i] || []).forEach((x, s) => {
+    if (x === null) return
+    if (!pool.has(x)) pool.set(x, [])
+    pool.get(x).push({ from: i, s, k: x })
+  })
+  const dest = new Map(g.map((i) => [i, []]))
+  const take = (i, items, n) => {
+    items.sort((a, b) => (b.from === i) - (a.from === i))
+    dest.get(i).push(...items.splice(0, n))
+  }
+  const open = () => g.filter((i) => !dest.get(i).length)
+  const left = () => [...pool.values()].filter((a) => a.length).sort((a, b) => b.length - a.length)
+  const pick = (items) => {
+    const own = (i) => items.filter((it) => it.from === i).length
+    return open().sort((a, b) => own(b) - own(a))[0]
+  }
+  const need = left().reduce((n, a) => n + Math.ceil(a.length / CAP), 0)
+  const tight = need > g.length
+  if (pool.get(k).length && (!tight || pool.get(k).length >= CAP)) take(to, pool.get(k), CAP)
+  for (const items of left())
+    while (items.length && (!tight || items.length >= CAP) && open().length > (tight ? 1 : 0)) take(pick(items), items, CAP)
+  // 托盘暂时不够分：先凑满整盘打包，剩下的腾出位置后再分
+  const rest = left()
+  for (const items of rest) {
+    while (items.length) {
+      const room = (i) => CAP - dest.get(i).length
+      const i = open().length ? pick(items) : g.slice().sort((a, b) => room(b) - room(a))[0]
+      take(i, items, room(i))
+    }
+  }
+  const moves = []
+  for (const [i, items] of dest) {
+    const order = [...new Set(items.map((it) => it.k))]
+    items.sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k) || (b.from === i) - (a.from === i) || a.from - b.from || a.s - b.s)
+    items.forEach((it, d) => { if (it.from !== i || it.s !== d) moves.push({ ...it, to: i, d }) })
+    board[i] = items.length ? fill(items.map((it) => it.k)) : null
+  }
+  return { moves, again: tight }
+}
+
+// 放置后反复结算，返回每一步动画所需的信息
+function resolve(board, rng = Math.random) {
+  const steps = []
+  for (let guard = 0; guard < 60; guard++) {
+    const options = [], visited = new Set()
+    for (let i = 0; i < board.length; i++) {
+      if (!board[i]) continue
+      for (const k of kindsIn(board[i])) {
+        if (visited.has(i + ':' + k)) continue
+        const g = group(board, i, k)
+        g.forEach((j) => visited.add(j + ':' + k))
+        if (g.length > 1) options.push({ k, g })
+      }
+    }
+    if (!options.length) break
+    const { k, g } = options[ri(options.length, rng)]
+    const to = g[ri(g.length, rng)]
+    for (let round = 0; round < 4; round++) {
+      const before = g.filter((j) => board[j])
+      const { moves, again } = redistribute(board, g, k, to)
+      const added = g.filter((j) => board[j] && !before.includes(j))
+      if (moves.length) steps.push({ type: 'move', moves, added, emptied: before.filter((j) => !board[j]), board: clone(board) })
+      for (const j of g) {
+        if (board[j] && count(board[j], board[j][0]) === CAP) {
+          const kind = board[j][0]
+          board[j] = null
+          steps.push({ type: 'pack', at: j, k: kind, board: clone(board) })
+        }
+      }
+      if (!again || !g.some((j) => board[j])) break
+    }
+  }
+  return steps
+}
+
+function place(game, h, i, rng = Math.random) {
+  if (!game.hand[h] || game.board[i] || status(game) !== 'play') return null
+  game.board[i] = game.hand[h].slice()
+  game.hand[h] = null
+  const steps = resolve(game.board, rng)
+  game.packed += steps.filter((s) => s.type === 'pack').length
+  if (game.hand.every((t) => !t)) game.hand = makeHand(game, rng)
+  return steps
+}
+function status(game) {
+  if (game.packed >= infoOf(game).goal) return 'win'
+  if (game.board.every(Boolean)) return 'lose'
+  return 'play'
+}
+</script>
+<script>
+const $ = (id) => document.getElementById(id)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const STORE = 'gift-pack-save-v1'
+const TIP = '把托盘拖到棋盘上，相邻的同类物品会合到一起'
+
+let save = load()
+let game = save.mode === 'endless' && save.endless ? save.endless : save.game
+let shown = game.packed, bestShown = save.best
+let busy = false, sel = -1, drag = null
+const isEndless = () => game.level === ENDLESS
+
+function load() {
+  const ok = (g) => g && g.board && g.board.length === N * N && g.hand && g.hand.length === HAND
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE))
+    if (s && ok(s.game)) {
+      upgrade(s.game)
+      s.endless = ok(s.endless) ? upgrade(s.endless) : null
+      s.best = s.best || 0
+      return s
+    }
+  } catch {}
+  return { unlocked: 0, game: newGame(0), endless: null, best: 0, mode: 'level', seen: false }
+}
+function persist() {
+  if (isEndless()) {
+    save.endless = game; save.mode = 'endless'
+    save.best = Math.max(save.best, game.packed)
+  } else {
+    if (status(game) === 'win') save.unlocked = Math.max(save.unlocked, Math.min(game.level + 1, LEVELS.length - 1))
+    save.game = game; save.mode = 'level'
+  }
+  try { localStorage.setItem(STORE, JSON.stringify(save)) } catch {}
+}
+
+$('board').innerHTML = Array.from({ length: N * N }, (_, i) => `<div class="cell" data-i="${i}"></div>`).join('')
+$('hand').innerHTML = Array.from({ length: HAND }, (_, i) => `<div class="hold" data-h="${i}"></div>`).join('')
+const cells = [...$('board').children], holds = [...$('hand').children]
+const trayHtml = (t, cls = '') => `<div class="tray ${cls}">${t.map((k) => `<div class="slot">${k === null ? '' : `<span class="item" title="${ITEMS[k].name}">${ITEMS[k].icon}</span>`}</div>`).join('')}</div>`
+
+function renderGoal() {
+  $('barbox').hidden = isEndless()
+  if (isEndless()) {
+    $('lv').textContent = `无限模式 · 最高 ${Math.max(shown, bestShown)}`
+    $('label').textContent = '已打包礼品：'
+    $('prog').textContent = shown
+    return
+  }
+  const goal = infoOf(game).goal, n = Math.min(shown, goal)
+  $('label').textContent = '需完成礼品打包：'
+  $('lv').textContent = `第 ${game.level + 1} 关`
+  $('prog').textContent = `${n}/${goal}`
+  $('bar').style.width = `${(n / goal) * 100}%`
+}
+function renderBoard(b) { cells.forEach((c, i) => { c.innerHTML = b[i] ? trayHtml(b[i]) : '' }) }
+function renderHand(fresh) {
+  holds.forEach((el, h) => {
+    const t = game.hand[h]
+    el.innerHTML = t ? trayHtml(t, fresh ? 'in' : '') : ''
+    el.className = 'hold' + (h === sel ? ' sel' : '')
+  })
+}
+function renderAll() { shown = game.packed; bestShown = save.best; sel = -1; renderGoal(); renderBoard(game.board); renderHand(true); $('tip').textContent = TIP }
+
+const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }
+const slotEl = (i, s) => cells[i].firstChild.children[s]
+function fly(text, [x0, y0], [x1, y1], size, dur, delay = 0, arc = 30) {
+  const el = document.createElement('div')
+  el.className = 'flyer'; el.textContent = text; el.style.fontSize = size
+  document.body.appendChild(el)
+  const a = el.animate([
+    { transform: `translate(${x0}px,${y0}px)` },
+    { transform: `translate(${(x0 + x1) / 2}px,${(y0 + y1) / 2 - arc}px) scale(1.25)` },
+    { transform: `translate(${x1}px,${y1}px)` },
+  ], { duration: dur, delay, easing: 'ease-in-out', fill: 'both' })
+  return a.finished.then(() => el.remove())
+}
+
+async function animate(steps) {
+  for (const st of steps) {
+    if (st.type === 'move') {
+      st.added.forEach((i) => { cells[i].innerHTML = trayHtml(Array(CAP).fill(null)) })
+      const size = getComputedStyle($('board').querySelector('.item')).fontSize
+      const gap = Math.min(50, 400 / st.moves.length)
+      // 先全部拿起，避免新落下的物品被清掉
+      st.moves.forEach((m) => { slotEl(m.from, m.s).innerHTML = '' })
+      const flights = st.moves.map((m, n) => {
+        const src = slotEl(m.from, m.s), dst = slotEl(m.to, m.d), same = m.from === m.to
+        return fly(ITEMS[m.k].icon, mid(src), mid(dst), size, same ? 280 : 380, n * gap, same ? 6 : 30).then(() => { dst.innerHTML = `<span class="item">${ITEMS[m.k].icon}</span>` })
+      })
+      await Promise.all(flights)
+      if (st.emptied.length) { st.emptied.forEach((i) => cells[i].firstChild.classList.add('out')); await sleep(220) }
+    } else {
+      await sleep(120)
+      const from = mid(cells[st.at])
+      cells[st.at].firstChild.classList.add('pack')
+      await sleep(250)
+      renderBoard(st.board)
+      await fly('🎁', from, mid($('prog')), '40px', 550, 0, 50)
+      shown++; renderGoal()
+      $('goal').classList.remove('bump'); void $('goal').offsetWidth; $('goal').classList.add('bump')
+    }
+    renderBoard(st.board)
+  }
+}
+
+async function put(h, i) {
+  const tray = game.hand[h]
+  const last = game.hand.filter(Boolean).length === 1
+  const steps = place(game, h, i)
+  if (!steps) return
+  persist()
+  busy = true; sel = -1
+  renderHand(false)
+  if (last) holds.forEach((el) => { el.innerHTML = '' })
+  cells[i].innerHTML = trayHtml(tray, 'in')
+  $('tip').textContent = ''
+  await sleep(180)
+  await animate(steps)
+  renderHand(last)
+  busy = false
+  const left = game.board.filter((c) => !c).length
+  $('tip').textContent = left <= 4 ? `只剩 ${left} 个空位了` : TIP
+  checkEnd()
+}
+
+function cellAt(x, y) {
+  const i = cells.findIndex((c) => { const r = c.getBoundingClientRect(); return x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2 })
+  return i >= 0 && !game.board[i] ? i : -1
+}
+function mark(i) { cells.forEach((c, j) => c.classList.toggle('over', j === i)) }
+
+$('hand').addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.hold')
+  if (!el || busy || drag) return
+  const h = +el.dataset.h
+  if (!game.hand[h]) return
+  e.preventDefault()
+  el.setPointerCapture(e.pointerId)
+  drag = { h, id: e.pointerId, x: e.clientX, y: e.clientY, lift: e.pointerType === 'mouse' ? 0 : 60, ghost: null }
+})
+window.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return
+  if (!drag.ghost) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return
+    const r = cells[0].getBoundingClientRect()
+    drag.ghost = document.createElement('div'); drag.ghost.className = 'ghost'
+    drag.ghost.style.width = r.width + 'px'; drag.ghost.style.height = r.height + 'px'
+    drag.ghost.innerHTML = trayHtml(game.hand[drag.h])
+    document.body.appendChild(drag.ghost)
+    sel = -1; holds.forEach((el, h) => { el.className = 'hold' + (h === drag.h ? ' drag' : '') })
+  }
+  const x = e.clientX, y = e.clientY - drag.lift
+  drag.ghost.style.transform = `translate(${x - drag.ghost.offsetWidth / 2}px,${y - drag.ghost.offsetHeight / 2}px)`
+  mark(cellAt(x, y))
+})
+function endDrag(e, cancel) {
+  if (!drag || e.pointerId !== drag.id) return
+  const d = drag; drag = null; mark(-1)
+  if (d.ghost) {
+    d.ghost.remove()
+    const i = cancel ? -1 : cellAt(e.clientX, e.clientY - d.lift)
+    if (i >= 0) put(d.h, i); else renderHand(false)
+  } else if (!cancel) {
+    sel = sel === d.h ? -1 : d.h
+    renderHand(false)
+    $('tip').textContent = sel >= 0 ? '点棋盘上的空格放下托盘' : TIP
+  }
+}
+window.addEventListener('pointerup', (e) => endDrag(e, false))
+window.addEventListener('pointercancel', (e) => endDrag(e, true))
+$('board').addEventListener('click', (e) => {
+  const c = e.target.closest('.cell')
+  if (c && sel >= 0 && !busy) put(sel, +c.dataset.i)
+})
+
+function modal(html, actions = []) {
+  $('modal').innerHTML = html + '<div class="actions"></div>'
+  for (const [label, fn, alt] of actions) {
+    const b = document.createElement('button'); b.className = 'btn' + (alt ? ' alt' : ''); b.textContent = label; b.onclick = fn
+    $('modal').querySelector('.actions').appendChild(b)
+  }
+  $('overlay').hidden = false
+}
+const close = () => { $('overlay').hidden = true }
+function enter(g) { game = g; persist(); close(); renderAll(); checkEnd() }
+function start(level) {
+  const g = newGame(level)
+  if (level === ENDLESS) g.prevBest = save.best
+  enter(g)
+}
+const toEndless = () => (save.endless && status(save.endless) === 'play' ? enter(save.endless) : start(ENDLESS))
+function askReset() {
+  modal(`<h1>重置进度</h1><p>本局已打包的 ${game.packed} 个礼品和棋盘会清空，从头开始。历史最高 ${save.best} 个会保留。</p>`,
+    [['确认重置', () => start(ENDLESS)], ['取消', close, true]])
+}
+
+function rules(back, extra = []) {
+  modal(`<h1>打包礼物</h1><ol>
+  <li>底栏每次给出 3 个托盘，拖到棋盘空格上，也可以先点托盘再点空格。3 个都放完才会换下一批。</li>
+  <li>上下左右相邻的托盘里有同类物品时，这类物品会随机集中到其中一个托盘，其他物品移到参与合并的别的托盘，让每个托盘只装一类。剩下的物品会从第一格起依次排好。</li>
+  <li>一个托盘集齐 6 个同类物品，就会自动打包成礼品盒。</li>
+  <li>打包后或被搬空的托盘会消失，空出位置。</li>
+  <li>关卡模式完成指定数量的礼品即可过关；棋盘放满则失败。</li>
+  <li>无限模式没有上限，打包越多难度越高。进度自动保存，可在菜单里重置，历史最高会一直保留。</li></ol>`, [['知道了', back], ...extra])
+}
+function levels() {
+  modal('<h1>选择关卡</h1><div class="levels"></div>', [['返回', () => (status(game) === 'play' ? close() : checkEnd()), true]])
+  const add = (name, info, cls, fn, off) => {
+    const b = document.createElement('button')
+    b.innerHTML = `<span>${name}</span><span>${info}</span>`
+    b.disabled = !!off; b.className = cls; b.onclick = fn
+    $('modal').querySelector('.levels').appendChild(b)
+  }
+  add('无限模式', `最高 ${save.best} 个`, 'endless' + (isEndless() ? ' cur' : ''), toEndless)
+  LEVELS.forEach((l, i) => add(`第 ${i + 1} 关`, `${i > save.unlocked ? '🔒 ' : ''}打包 ${l.goal} 个`, i === game.level ? 'cur' : '',
+    () => (isEndless() && save.game.level === i && status(save.game) === 'play' ? enter(save.game) : start(i)), i > save.unlocked))
+}
+$('menu').onclick = () => {
+  if (busy) return
+  if (isEndless()) modal(`<h1>无限模式</h1><p>本局 ${game.packed} 个，历史最高 ${save.best} 个。<br>进度会自动保存。</p>`,
+    [['继续', close], ['重置进度', askReset, true], ['关卡模式', () => enter(save.game), true], ['玩法说明', () => rules(close), true]])
+  else modal('<h1>菜单</h1><p>进度会自动保存。</p>', [['继续', close], ['重玩本关', () => start(game.level), true], ['选择关卡', levels, true], ['无限模式', toEndless, true], ['玩法说明', () => rules(close), true]])
+}
+
+function checkEnd() {
+  const s = status(game), goal = infoOf(game).goal
+  if (isEndless()) {
+    if (s !== 'lose') return
+    const record = game.packed > (game.prevBest || 0)
+    modal(`<div class="big">${record ? '🏆' : '📦'}</div><h1>${record ? '新纪录！' : '棋盘放满了'}</h1><p>本局打包了 ${game.packed} 个礼品。<br>历史最高：${save.best} 个</p>`,
+      [['再来一局', () => start(ENDLESS)], ['选择关卡', levels, true]])
+  } else if (s === 'win') {
+    const more = game.level < LEVELS.length - 1
+    modal(`<div class="big">🎁</div><h1>${more ? '过关！' : '全部通关！'}</h1><p>成功打包了 ${goal} 个礼品。</p>`,
+      [more ? ['下一关', () => start(game.level + 1)] : ['再玩一次', () => start(game.level)], ['选择关卡', levels, true]])
+  } else if (s === 'lose') {
+    modal(`<div class="big">📦</div><h1>棋盘放满了</h1><p>已打包 ${game.packed}/${goal} 个礼品。</p>`, [['再试一次', () => start(game.level)], ['选择关卡', levels, true]])
+  }
+}
+
+renderAll(); persist()
+if (!save.seen) {
+  const seen = () => { save.seen = true; persist(); close() }
+  rules(seen, [['无限模式', () => { seen(); toEndless() }, true]])
+}
+else checkEnd()
+</script>
+</body>
+</html>
