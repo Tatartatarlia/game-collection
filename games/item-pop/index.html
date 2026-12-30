@@ -81,7 +81,7 @@ button { font:inherit; color:inherit; cursor:pointer; }
     <span style="display:flex;gap:6px"><button class="btn" id="settle">结算</button><button class="btn" id="home">主页</button></span>
   </div>
   <div id="side">
-    <button class="btn" id="hint"></button><button class="btn" id="shuf"></button><button class="btn" id="again">重开</button>
+    <button class="btn" id="hint">提示</button><button class="btn" id="shuf"></button><button class="btn" id="again">重开</button>
     <button class="btn" id="skip">跳过教程</button>
   </div>
   <div id="stage"><div id="frame"><div id="board"></div></div></div>
@@ -234,7 +234,7 @@ function newBoard(lv, portrait) {
   const icons = shuffleArr(ICONS.map((_, i) => i)).slice(0, L.kinds)
   const kinds = Array.from({ length: (w * h) / 2 }, (_, n) => icons[n % L.kinds])
   const cells = layout(w, h, Array.from({ length: w * h }, (_, i) => i), kinds)
-  return { lv, w, h, cells, start: cells.slice(), hints: 2, shuffles: 2 }
+  return { lv, w, h, cells, start: cells.slice(), shuffles: 2 }
 }
 function reshuffle(b) {
   const spots = [], count = {}, kinds = []
@@ -309,7 +309,6 @@ function hud() {
   if (lesson >= 0) { $('prog').textContent = '当前正在新手教程中'; return }
   $('prog').textContent = `完成度 ${pct()}%`
   $('rest').textContent = `剩余 ${left(b.cells) / 2} 对`
-  $('hint').textContent = `提示 x${b.hints}`; $('hint').disabled = !b.hints
   $('shuf').textContent = `洗牌 x${b.shuffles}`; $('shuf').disabled = !b.shuffles
 }
 function clearMarks() {
@@ -472,13 +471,13 @@ function startLesson(n) {
 }
 function endTut(done) {
   save.seen = true; persist(); lesson = -1; lock = false
-  if (done) modal('<div class="icons">🎉</div><h1>教程完成</h1><p>已经对齐的一对也可以直接点击消除。<br>每局有 2 次提示和 2 次洗牌。</p>', [['开始游戏', () => (save.game ? play(save.game) : newRound(0))]])
+  if (done) modal('<div class="icons">🎉</div><h1>教程完成</h1><p>已经对齐的一对也可以直接点击消除。<br>提示不限次数，每局有 2 次洗牌。</p>', [['开始游戏', () => (save.game ? play(save.game) : newRound(0))]])
   else if (save.game) play(save.game); else newRound(0)
 }
 
 function play(g) { close(); lesson = -1; b = save.game = g; persist(); build(); if (!allMoves(b, true).length) stuck() }
 function newRound(lv) { play(newBoard(lv, innerHeight > innerWidth)) }
-function restart() { b.cells = b.start.slice(); b.hints = b.shuffles = 2; play(b) }
+function restart() { b.cells = b.start.slice(); b.shuffles = 2; play(b) }
 function doShuffle() {
   if (pending) { cancel(pending); pending = null }
   const cells = reshuffle(b)
@@ -516,12 +515,12 @@ $('exit').onclick = exit
 $('home').onclick = home
 $('skip').onclick = () => endTut(false)
 $('hint').onclick = () => {
-  if (lock || !b.hints) return
+  if (lock) return
   if (pending) { cancel(pending); pending = null }
   const ms = allMoves(b)
   if (!ms.length) return stuck()
   const m = ms[ri(ms.length)]
-  b.hints--; persist(); hud(); showMove(m)
+  showMove(m)
   $('foot').textContent = m.k ? '把青框方块拖到虚线框里' : '点击黄框里的方块'
 }
 $('shuf').onclick = () => { if (!lock && b.shuffles) doShuffle() }
