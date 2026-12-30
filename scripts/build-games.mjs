@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { linkSharedNodeModules, sharedDepGames } from './link-game-deps.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const outRoot = path.join(root, 'public', 'games')
@@ -25,6 +26,7 @@ const viteGames = [
   'ice-crystal',
   'chick-park',
   'ridge-dragon',
+  'slice-knife',
 ]
 
 const backButton = `
@@ -50,7 +52,7 @@ function rewriteRootUrls(html) {
 function prepareHtml(file) {
   let html = fs.readFileSync(file, 'utf8')
   html = rewriteRootUrls(html)
-  const ownBackButton = file.includes(`${path.sep}ice-crystal${path.sep}`) || file.includes(`${path.sep}chick-park${path.sep}`) || file.includes(`${path.sep}ridge-dragon${path.sep}`)
+  const ownBackButton = file.includes(`${path.sep}ice-crystal${path.sep}`) || file.includes(`${path.sep}chick-park${path.sep}`) || file.includes(`${path.sep}ridge-dragon${path.sep}`) || file.includes(`${path.sep}slice-knife${path.sep}`)
   if (!html.includes('data-collection-back') && !ownBackButton) {
     html = html.replace(/<\/body>/i, `${backButton}</body>`)
   }
@@ -71,7 +73,10 @@ fs.mkdirSync(outRoot, { recursive: true })
 for (const id of viteGames) {
   const cwd = path.join(root, 'games', id)
   const outDir = path.join(outRoot, id)
-  if (!fs.existsSync(path.join(cwd, 'node_modules'))) {
+  if (sharedDepGames.includes(id)) {
+    console.log(`\n[${id}] link shared node_modules`)
+    linkSharedNodeModules(id)
+  } else if (!fs.existsSync(path.join(cwd, 'node_modules'))) {
     const installer = fs.existsSync(path.join(cwd, 'package-lock.json')) ? 'ci' : 'install'
     console.log(`\n[${id}] npm ${installer}`)
     run('npm', [installer], cwd)

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "link:games": "node scripts/link-game-deps.mjs",
     "build:games": "node scripts/build-games.mjs",
     "build": "npm run build:games && vite build",
     "preview": "vite preview",

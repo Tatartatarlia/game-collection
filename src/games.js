@@ -132,4 +132,11 @@ export const games = [
     tag: '技巧',
     accent: '#c45c32',
   },
+  {
+    id: 'slice-knife',
+    title: '解压切一刀',
+    blurb: '操控菜刀最多四段跳，落下切碎成摞的食物，躲开尖刺一路向前。进度会自动保存。',
+    tag: '技巧',
+    accent: '#e8875a',
+  },
 ]
