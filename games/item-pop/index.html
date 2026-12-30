@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#dfe8dc">
+<title>物品碰碰碰</title>
+<style>
+:root { --ink:#4a3b2e; --line:#9a6b45; --paper:#f6f0e4; --gold:#f2b632; --cyan:#22b8e6; }
+* { box-sizing:border-box; margin:0; padding:0; }
+html, body { height:100%; overflow:hidden; }
+body { font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif; color:var(--ink); background:radial-gradient(ellipse at 10% 5%,#f3f6ee,transparent 40%),radial-gradient(ellipse at 90% 95%,#f3f6ee,transparent 40%),#dce6da; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; touch-action:none; }
+button { font:inherit; color:inherit; cursor:pointer; }
+[hidden] { display:none !important; }
+.btn { background:var(--paper); border:2px solid var(--line); border-radius:8px; padding:8px 14px; font-weight:700; white-space:nowrap; box-shadow:0 2px 0 rgba(120,80,40,.25); }
+.btn:active { transform:translateY(1px); }
+.btn:disabled { opacity:.45; cursor:default; }
+.btn.main { background:#e9b96a; }
+#app { height:100dvh; max-width:min(1500px, calc(175dvh + 60px)); max-height:calc(min(100vw,1500px)*.57 + 70px); margin:auto; position:relative; top:50%; translate:0 -50%; padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); display:grid; gap:8px; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; grid-template-areas:"exit top" "side stage" "side foot"; }
+#exit { grid-area:exit; background:#c9d9e2; border-color:#8d6a4c; font-size:14px; padding:6px 10px; }
+#top { grid-area:top; justify-self:center; width:min(100%,640px); display:flex; align-items:center; justify-content:space-around; gap:8px; background:var(--paper); border:3px solid var(--line); border-radius:8px; padding:5px 10px; font-weight:700; white-space:nowrap; }
+#top .btn { padding:4px 12px; font-size:14px; border-color:#cdbfa8; box-shadow:none; }
+#top #settle { background:#c5d6c8; }
+#side { grid-area:side; display:flex; flex-direction:column; justify-content:center; gap:14px; }
+#stage { grid-area:stage; min-height:0; min-width:0; container-type:size; display:grid; place-items:center; }
+#frame { --c:min(calc((100cqw - 16px)/var(--w)), calc((100cqh - 16px)/var(--h)), 96px); padding:5px; background:#8fa3a0; border:3px solid #2f3a40; border-radius:8px; box-shadow:0 5px 0 #2f3a40; }
+#board { position:relative; width:calc(var(--c)*var(--w)); height:calc(var(--c)*var(--h)); touch-action:none; background-image:linear-gradient(90deg,rgba(40,60,60,.18) 2px,transparent 2px),linear-gradient(rgba(40,60,60,.18) 2px,transparent 2px); background-size:var(--c) var(--c); }
+.tut #frame { background:#333b42; }
+.tut #board { background-image:linear-gradient(90deg,#293037 3px,transparent 3px),linear-gradient(#293037 3px,transparent 3px); }
+.tut #top { border-color:transparent; justify-content:center; }
+@media (orientation:landscape) { .tut#app { max-width:min(860px, calc(120dvh + 60px)); max-height:640px; } }
+.tile, .mark, .guide { position:absolute; left:0; top:0; width:var(--c); height:var(--c); }
+.tile { padding:calc(var(--c)*.05); transition:transform .18s cubic-bezier(.3,1.4,.5,1); cursor:grab; will-change:transform; }
+.tile.drag { transition:none; z-index:5; }
+.tile > span { width:100%; height:100%; display:grid; place-items:center; font-size:calc(var(--c)*.56); line-height:1; background:#f8f1e3; border:max(1px,calc(var(--c)*.04)) solid #4b4a48; border-radius:calc(var(--c)*.12); box-shadow:inset 0 calc(var(--c)*-.06) 0 #ddd0b8; font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif; }
+.tile.held > span { background:#f6dc93; }
+.tile.gold > span { background:#fbe7a6; box-shadow:0 0 0 calc(var(--c)*.06) var(--gold), 0 0 calc(var(--c)*.25) var(--gold); }
+.tile.cyan > span { box-shadow:0 0 0 calc(var(--c)*.07) var(--cyan), 0 0 calc(var(--c)*.25) var(--cyan); }
+.tile.gold, .tile.cyan { z-index:3; }
+.tile.pick > span { animation:pulse .7s infinite alternate; cursor:pointer; }
+.tile.shake > span { animation:shake .35s; }
+.tile.gone { pointer-events:none; z-index:6; }
+.tile.gone > span { background:#fbe7a6; animation:pop .32s forwards; }
+.guide { background:rgba(255,236,150,.3); z-index:2; pointer-events:none; }
+.mark { pointer-events:none; z-index:7; display:grid; place-items:center; font-size:calc(var(--c)*.34); color:#fff; font-weight:900; }
+.mark.dest { border:3px dashed var(--cyan); border-radius:10px; background:rgba(34,184,230,.18); }
+.mark.arrow b { display:grid; place-items:center; width:calc(var(--c)*.5); height:calc(var(--c)*.5); border-radius:50%; background:#0f9fd0; border:2px solid #fff; line-height:1; }
+.mark.arrow i { display:block; font-style:normal; animation:nudge .8s infinite alternate; }
+#foot { grid-area:foot; justify-self:center; max-width:100%; text-align:center; background:var(--paper); border-radius:6px; padding:5px 16px; font-size:14px; font-weight:700; }
+#note { position:absolute; left:50%; top:62%; translate:-50% 0; z-index:8; pointer-events:none; width:max-content; max-width:94%; text-align:center; background:var(--paper); border-radius:6px; padding:6px 12px; font-size:clamp(12px,2.4vmin,16px); font-weight:700; }
+.overlay { position:fixed; inset:0; z-index:20; background:rgba(50,60,55,.5); display:grid; grid-template:minmax(0,1fr)/minmax(0,1fr); place-items:center; padding:14px; }
+.overlay.home { background:radial-gradient(ellipse at 10% 5%,#f3f6ee,transparent 40%),radial-gradient(ellipse at 90% 95%,#f3f6ee,transparent 40%),#dce6da; }
+.modal { width:min(380px,100%); max-height:100%; overflow-y:auto; touch-action:pan-y; background:var(--paper); border:3px solid var(--line); border-radius:14px; padding:22px; text-align:center; animation:in .2s; }
+.modal h1 { font-size:28px; margin-bottom:10px; }
+.modal .icons { font-size:30px; letter-spacing:4px; margin-bottom:6px; }
+.modal p { line-height:1.7; margin-bottom:8px; }
+.modal .big { font-size:44px; font-weight:900; color:#b5762c; }
+.actions { display:grid; gap:10px; margin-top:14px; }
+.actions .btn { padding:10px; }
+@keyframes pop { 40% { transform:scale(1.18); } to { transform:scale(.2); opacity:0; } }
+@keyframes shake { 25% { transform:translateX(-8%) rotate(-6deg); } 75% { transform:translateX(8%) rotate(6deg); } }
+@keyframes pulse { to { transform:scale(1.1); } }
+@keyframes nudge { from { translate:calc(var(--c)*-.06) 0; } to { translate:calc(var(--c)*.08) 0; } }
+@keyframes in { from { transform:scale(.92); opacity:0; } }
+@media (orientation:portrait) {
+  #app { max-width:none; max-height:none; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto auto; grid-template-areas:"exit top" "stage stage" "foot foot" "side side"; gap:8px 6px; }
+  #side { flex-direction:row; }
+  #side .btn { flex:1; }
+  #top { font-size:13px; gap:4px; padding:5px 6px; }
+  #top .btn { padding:4px 8px; }
+  #exit { font-size:12px; padding:4px 6px; }
+}
+@media (max-height:460px) { #side { gap:8px; } #foot { font-size:12px; padding:2px 10px; } .modal { padding:14px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <button class="btn" id="exit">保存并退出</button>
+  <div id="top">
+    <span id="prog"></span><span id="rest"></span>
+    <span style="display:flex;gap:6px"><button class="btn" id="settle">结算</button><button class="btn" id="home">主页</button></span>
+  </div>
+  <div id="side">
+    <button class="btn" id="hint"></button><button class="btn" id="shuf"></button><button class="btn" id="again">重开</button>
+    <button class="btn" id="skip">跳过教程</button>
+  </div>
+  <div id="stage"><div id="frame"><div id="board"></div></div></div>
+  <div id="foot"></div>
+</div>
+<div class="overlay" id="overlay" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+
+<script id="logic">
+const ICONS = ['🍓', '🎃', '🐸', '🍮', '🐾', '🐥', '🌸', '🐱', '🍇', '🍄', '🐟', '⭐', '🦋', '🍉', '🐢', '🍩', '🐞', '🌙', '🥕', '💎', '🐷', '🌵', '⚽', '🔔', '🐙', '🍋', '🐼', '🚀']
+const LEVELS = [
+  { name: '轻松', w: 14, h: 8, kinds: 10 },
+  { name: '普通', w: 14, h: 8, kinds: 14 },
+  { name: '挑战', w: 14, h: 8, kinds: 28 },
+]
+const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]]
+const ri = (n) => Math.floor(Math.random() * n)
+function shuffleArr(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]] }
+  return a
+}
+// 从 i 沿方向 d 走 k 格，出界返回 -1
+function step(b, i, d, k = 1) {
+  const x = (i % b.w) + DIRS[d][0] * k, y = Math.floor(i / b.w) + DIRS[d][1] * k
+  return x < 0 || y < 0 || x >= b.w || y >= b.h ? -1 : y * b.w + x
+}
+function look(b, cells, i, d) {
+  for (let j = step(b, i, d); j >= 0; j = step(b, j, d)) if (cells[j] !== null) return j
+  return -1
+}
+function matches(b, cells, i) {
+  const out = []
+  for (let d = 0; d < 4; d++) { const j = look(b, cells, i, d); if (j >= 0 && cells[j] === cells[i]) out.push(j) }
+  return out
+}
+// 被拖动的方块连同前方紧挨的一串，以及最多能走几格
+function chainOf(b, i, d) {
+  const chain = [i]
+  let j = step(b, i, d)
+  while (j >= 0 && b.cells[j] !== null) { chain.push(j); j = step(b, j, d) }
+  let max = 0
+  while (j >= 0 && b.cells[j] === null) { max++; j = step(b, j, d) }
+  return { chain, max }
+}
+function shifted(b, chain, d, k) {
+  const cells = b.cells.slice()
+  for (const i of chain) cells[i] = null
+  for (const i of chain) cells[step(b, i, d, k)] = b.cells[i]
+  return cells
+}
+// 返回可消除的配对。优先被拖动的方块，其次是让开后连通的一对
+function evaluate(b, i, d, k, ch) {
+  if (!k) return { cells: b.cells, from: i, targets: matches(b, b.cells, i) }
+  const { chain, max } = ch || chainOf(b, i, d)
+  if (k > max) return null
+  const cells = shifted(b, chain, d, k), from = step(b, i, d, k)
+  const targets = matches(b, cells, from)
+  if (targets.length) return { cells, from, targets }
+  const p = d < 2 ? 2 : 0
+  for (let n = 0; n < k; n++) {
+    const gap = step(b, i, d, n)
+    const a = look(b, cells, gap, p), c = look(b, cells, gap, p + 1)
+    if (a >= 0 && c >= 0 && cells[a] === cells[c]) return { cells, from: a, targets: [c] }
+  }
+  return { cells, from, targets: [] }
+}
+function allMoves(b, first) {
+  const out = []
+  for (let i = 0; i < b.cells.length; i++) {
+    if (b.cells[i] === null) continue
+    const t = matches(b, b.cells, i).filter((j) => j > i)
+    if (t.length) { out.push({ i, d: 0, k: 0, from: i, to: t[0] }); if (first) return out }
+  }
+  for (let i = 0; i < b.cells.length; i++) {
+    if (b.cells[i] === null) continue
+    for (let d = 0; d < 4; d++) {
+      const ch = chainOf(b, i, d)
+      for (let k = 1; k <= ch.max; k++) {
+        const r = evaluate(b, i, d, k, ch)
+        if (r.targets.length) { out.push({ i, d, k, from: r.from, to: r.targets[0] }); if (first) return out; break }
+      }
+    }
+  }
+  return out
+}
+function applyMove(b, m) {
+  const cells = evaluate(b, m.i, m.d, m.k).cells.slice()
+  cells[m.from] = cells[m.to] = null
+  return cells
+}
+const left = (cells) => cells.reduce((n, c) => n + (c !== null), 0)
+
+// 先在匿名棋盘上模拟一整局的消除顺序，再给每对分配图案，保证开局有解
+function planPairs(w, h, spots) {
+  const b = { w, h, cells: Array(w * h).fill(null) }
+  spots.forEach((s) => { b.cells[s] = s })
+  const pairs = []
+  const cand = []
+  while (pairs.length * 2 < spots.length) {
+    cand.length = 0
+    const live = shuffleArr(b.cells.map((_, i) => i).filter((i) => b.cells[i] !== null))
+    const wantPush = pairs.length > 1 && Math.random() < 0.85
+    if (wantPush) {
+      for (const i of live) { if (cand.length > 6) break; for (let d = 0; d < 4; d++) {
+        const ch = chainOf(b, i, d)
+        if (!ch.max) continue
+        const k = 1 + ri(ch.max)
+        const cells = shifted(b, ch.chain, d, k), from = step(b, i, d, k)
+        for (let e = 0; e < 4; e++) {
+          if (e === (d ^ 1)) continue
+          const j = look(b, cells, from, e)
+          if (j >= 0) cand.push({ i, d, k, to: j, cells, from })
+        }
+      } }
+    }
+    if (!cand.length) for (const i of live) for (const d of [1, 3]) {
+      const j = look(b, b.cells, i, d); if (j >= 0) cand.push({ i, d: 0, k: 0, to: j })
+    }
+    if (!cand.length) return null
+    const far = cand.filter((c) => {
+      const p = c.cells ? c.cells[c.from] : b.cells[c.i], q = (c.cells || b.cells)[c.to]
+      return Math.abs((p % w) - (q % w)) + Math.abs(Math.floor(p / w) - Math.floor(q / w)) > 1
+    })
+    const pool = far.length && Math.random() < 0.9 ? far : cand
+    const m = pool[ri(pool.length)]
+    const cells = m.cells || b.cells.slice(), from = m.cells ? m.from : m.i
+    pairs.push([cells[from], cells[m.to]])
+    cells[from] = cells[m.to] = null
+    b.cells = cells
+  }
+  return pairs
+}
+function layout(w, h, spots, kinds) {
+  for (let t = 0; t < 30; t++) {
+    const pairs = planPairs(w, h, spots)
+    if (!pairs) continue
+    const cells = Array(w * h).fill(null), ks = shuffleArr(kinds.slice()), b = { w, h }
+    const near = (i, k) => DIRS.some((_, d) => { const j = step(b, i, d); return j >= 0 && cells[j] === k })
+    // 尽量少让相同图案开局就挨在一起
+    for (const [a, c] of pairs) {
+      let n = ks.findIndex((k) => !near(a, k) && !near(c, k))
+      if (n < 0) n = 0
+      cells[a] = cells[c] = ks.splice(n, 1)[0]
+    }
+    return cells
+  }
+  return null
+}
+function newBoard(lv, portrait) {
+  const L = LEVELS[lv], w = portrait ? L.h : L.w, h = portrait ? L.w : L.h
+  const icons = shuffleArr(ICONS.map((_, i) => i)).slice(0, L.kinds)
+  const kinds = Array.from({ length: (w * h) / 2 }, (_, n) => icons[n % L.kinds])
+  const cells = layout(w, h, Array.from({ length: w * h }, (_, i) => i), kinds)
+  return { lv, w, h, cells, start: cells.slice(), hints: 2, shuffles: 2 }
+}
+function reshuffle(b) {
+  const spots = [], count = {}, kinds = []
+  b.cells.forEach((c, i) => { if (c !== null) { spots.push(i); count[c] = (count[c] || 0) + 1 } })
+  for (const c in count) for (let n = 0; n < count[c] / 2; n++) kinds.push(+c)
+  let cells = layout(b.w, b.h, spots, kinds)
+  if (cells) return cells
+  // 原地怎么排都无解时，把剩下的方块收拢到中间
+  const order = b.cells.map((_, i) => i).sort((p, q) => dist(p) - dist(q))
+  function dist(i) { return Math.abs((i % b.w) - (b.w - 1) / 2) + Math.abs(Math.floor(i / b.w) - (b.h - 1) / 2) }
+  return layout(b.w, b.h, order.slice(0, spots.length), kinds)
+}
+</script>
+<script>
+const $ = (id) => document.getElementById(id)
+const STORE = 'item-pop-save-v1'
+const A = 0, B = 25, C = 20 // 🍓 🍋 🐷
+const LESSONS = [
+  { tiles: [[0, 0, A], [3, 1, A]], move: [0, 0, 3, 3], note: '黄框两块 = 图标相同 · 同线 · 中间无方块', text: '第 1 课　向右拖动：两块图标相同、在同一行或同一列、中间没有方块，就能消除' },
+  { tiles: [[0, 0, A], [1, 0, B], [3, 1, A], [5, 3, B]], move: [0, 0, 3, 3], note: '青框 = 整串移动　黄框 = 即将消除的一对', text: '第 2 课　拖动草莓，前面紧挨的方块会整串一起移动' },
+  { tiles: [[0, 0, A], [1, 0, B], [5, 0, A]], move: [1, 0, 1, 1], note: '青框 = 挡路块　黄框 = 图标相同 · 同线', text: '第 3 课　向下拖走挡路的方块，两块草莓连通后就会消除', once: true },
+  { tiles: [[0, 0, B], [3, 1, B], [5, 0, C]], move: [0, 0, 3, 3], note: '图标不同或不在同一条线上，松手会回弹', text: '第 4 课　可以先试着拖错位置，再把柠檬拖到另一块柠檬上方', once: true },
+]
+
+let save = load()
+let b = null, els = [], lesson = -1, drag = null, pending = null, lock = false, marks = []
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE))
+    if (s && s.wins) { if (s.game && s.game.cells.length !== s.game.w * s.game.h) s.game = null; return s }
+  } catch {}
+  return { game: null, seen: false, wins: [0, 0, 0] }
+}
+function persist() { try { localStorage.setItem(STORE, JSON.stringify(save)) } catch {} }
+
+let audio
+function beep(f, dur = 0.12, type = 'sine') {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)()
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime
+    o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + dur)
+    g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur)
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur)
+  } catch {}
+}
+
+const pos = (i, dx = 0, dy = 0) => `translate(calc(var(--c)*${(i % b.w) + dx}),calc(var(--c)*${Math.floor(i / b.w) + dy}))`
+const pct = () => Math.floor(100 * (1 - left(b.cells) / b.cells.length))
+const idle = () => (lesson >= 0 ? LESSONS[lesson].text : '沿行或列滑动方块，也可以直接点已经对齐的方块')
+
+function build() {
+  drag = pending = null; lock = false; marks = []
+  $('frame').style.setProperty('--w', b.w); $('frame').style.setProperty('--h', b.h)
+  $('board').innerHTML = ''
+  els = b.cells.map((c, i) => {
+    if (c === null) return null
+    const el = document.createElement('div')
+    el.className = 'tile'; el.innerHTML = `<span>${ICONS[c]}</span>`; el.style.transform = pos(i)
+    $('board').appendChild(el)
+    return el
+  })
+  const tut = lesson >= 0
+  $('app').classList.toggle('tut', tut)
+  for (const id of ['hint', 'shuf', 'again', 'settle', 'rest']) $(id).hidden = tut
+  $('skip').hidden = !tut
+  if (tut) { const n = document.createElement('div'); n.id = 'note'; n.textContent = LESSONS[lesson].note; $('board').appendChild(n) }
+  $('foot').textContent = idle()
+  hud()
+}
+function hud() {
+  if (lesson >= 0) { $('prog').textContent = '当前正在新手教程中'; return }
+  $('prog').textContent = `完成度 ${pct()}%`
+  $('rest').textContent = `剩余 ${left(b.cells) / 2} 对`
+  $('hint').textContent = `提示 x${b.hints}`; $('hint').disabled = !b.hints
+  $('shuf').textContent = `洗牌 x${b.shuffles}`; $('shuf').disabled = !b.shuffles
+}
+function clearMarks() {
+  marks.forEach((m) => m.remove()); marks = []
+  els.forEach((e) => e && e.classList.remove('gold', 'cyan', 'pick'))
+}
+function mark(cls, i, html = '') {
+  const m = document.createElement('div'); m.className = cls; m.style.transform = pos(i); m.innerHTML = html
+  $('board').appendChild(m)
+  marks.push(m); return m
+}
+function showMove(m) {
+  clearMarks()
+  const r = evaluate(b, m.i, m.d, m.k)
+  const back = (j) => { const n = m.k ? chainOf(b, m.i, m.d).chain.find((c) => step(b, c, m.d, m.k) === j) : undefined; return n === undefined ? j : n }
+  els[back(r.from)].classList.add('gold'); els[back(r.targets[0])].classList.add('gold')
+  if (!m.k) return
+  const chainDemo = lesson === 1 && !!$('note')
+  els[chainDemo ? step(b, m.i, m.d) : m.i].classList.add('cyan')
+  mark('mark dest', step(b, m.i, m.d, m.k))
+  const [dx, dy] = DIRS[m.d], off = chainDemo ? 1.8 : 0.55
+  const a = mark('mark arrow', m.i, `<b style="rotate:${[270, 90, 180, 0][m.d]}deg"><i>➔&#xFE0E;</i></b>`)
+  a.style.transform = pos(m.i, dx * off, dy * off)
+}
+
+function guides(i) {
+  const v = mark('guide', i % b.w); v.style.height = `calc(var(--c)*${b.h})`
+  const h = mark('guide', i - (i % b.w)); h.style.width = `calc(var(--c)*${b.w})`
+}
+function shiftEls(chain, d, k) {
+  const next = els.slice()
+  chain.forEach((c) => { next[c] = null })
+  chain.forEach((c) => { const j = step(b, c, d, k); next[j] = els[c]; els[c].style.transform = pos(j) })
+  return next
+}
+
+function cellAt(e) {
+  const r = $('board').getBoundingClientRect(), c = r.width / b.w
+  const x = Math.floor((e.clientX - r.left) / c), y = Math.floor((e.clientY - r.top) / c)
+  return x < 0 || y < 0 || x >= b.w || y >= b.h ? -1 : y * b.w + x
+}
+$('board').addEventListener('pointerdown', (e) => {
+  if (lock || drag || !b) return
+  const i = cellAt(e)
+  e.preventDefault()
+  if (pending) {
+    const p = pending; pending = null
+    if (p.r.targets.includes(i)) finish(p, i); else cancel(p)
+    return
+  }
+  if (i < 0 || b.cells[i] === null) return
+  $('board').setPointerCapture(e.pointerId)
+  drag = { i, id: e.pointerId, x: e.clientX, y: e.clientY, c: $('board').getBoundingClientRect().width / b.w, d: -1, k: 0, moved: false, ch: null }
+  els[i].classList.add('held')
+})
+function release(g) {
+  if (g.ch) g.ch.chain.forEach((c) => { els[c].classList.remove('drag'); els[c].style.transform = pos(c) })
+}
+function track(e) {
+  const g = drag
+  if (!g || e.pointerId !== g.id) return
+  const dx = e.clientX - g.x, dy = e.clientY - g.y, far = Math.max(Math.abs(dx), Math.abs(dy))
+  if (g.d >= 0 && far < g.c * 0.15) { release(g); clearMarks(); g.d = -1; g.k = 0; g.ch = null; return }
+  if (g.d < 0) {
+    if (far < Math.max(6, g.c * 0.2)) return
+    g.d = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : (dy < 0 ? 0 : 1)
+    g.ch = chainOf(b, g.i, g.d); g.moved = true; g.shown = -1
+    clearMarks()
+    g.ch.chain.forEach((c) => els[c].classList.add('drag'))
+  }
+  const [ux, uy] = DIRS[g.d]
+  const raw = Math.max(0, (dx * ux + dy * uy) / g.c)
+  const t = g.ch.max ? Math.min(raw, g.ch.max) : Math.min(raw, 0.12)
+  g.ch.chain.forEach((c) => { els[c].style.transform = pos(c, ux * t, uy * t) })
+  g.k = Math.round(Math.min(raw, g.ch.max))
+  if (g.shown === g.k) return
+  g.shown = g.k; clearMarks()
+  if (!g.k) return
+  guides(step(b, g.i, g.d, g.k))
+  const r = evaluate(b, g.i, g.d, g.k, g.ch)
+  if (!r.targets.length) return
+  const back = (j) => g.ch.chain.find((c) => step(b, c, g.d, g.k) === j) ?? j
+  for (const j of [r.from, ...r.targets]) els[back(j)].classList.add('gold')
+}
+$('board').addEventListener('pointermove', track)
+function up(e, abort) {
+  const g = drag
+  if (!g || e.pointerId !== g.id) return
+  if (!abort) track(e)
+  drag = null; els[g.i].classList.remove('held'); release(g)
+  if (abort || (g.moved && !g.k)) { if (g.shown !== undefined) { clearMarks(); restoreTut() } return }
+  clearMarks()
+  const r = evaluate(b, g.i, g.d, g.k, g.ch)
+  const p = { ...g, r }
+  if (!r.targets.length) {
+    if (g.k) { beep(220, 0.1, 'triangle'); $('foot').textContent = '没有对上，方块弹回原位' }
+    else {
+      b.cells.forEach((c, j) => { if (c === b.cells[g.i]) { els[j].classList.remove('shake'); void els[j].offsetWidth; els[j].classList.add('shake') } })
+      $('foot').textContent = '同一行或同一列上没有能直接消除的，试着拖动它'
+    }
+    restoreTut(); return
+  }
+  if (g.k) els = shiftEls(g.ch.chain, g.d, g.k)
+  if (r.targets.length === 1) return finish(p, r.targets[0])
+  pending = p
+  els[r.from].classList.add('gold')
+  r.targets.forEach((j) => els[j].classList.add('gold', 'pick'))
+  $('foot').textContent = '有多块可以配对，点选其中一块'
+}
+$('board').addEventListener('pointerup', (e) => up(e, false))
+$('board').addEventListener('pointercancel', (e) => up(e, true))
+
+function cancel(p) {
+  clearMarks()
+  if (p.k) { const next = els.slice(); p.ch.chain.forEach((c) => { next[step(b, c, p.d, p.k)] = null }); p.ch.chain.forEach((c) => { next[c] = els[step(b, c, p.d, p.k)]; next[c].style.transform = pos(c) }); els = next }
+  $('foot').textContent = idle()
+}
+function finish(p, to) {
+  clearMarks()
+  b.cells = p.r.cells.slice()
+  for (const j of [p.r.from, to]) {
+    const el = els[j]; els[j] = null; b.cells[j] = null
+    el.classList.add('gone'); setTimeout(() => el.remove(), 340)
+  }
+  beep(520); setTimeout(() => beep(700), 70)
+  $('foot').textContent = idle(); hud()
+  if (lesson >= 0) {
+    if ($('note')) $('note').remove()
+    if (LESSONS[lesson].once || !left(b.cells)) {
+      lock = true
+      const cur = b
+      setTimeout(() => { if (b !== cur) return; if (lesson < LESSONS.length - 1) startLesson(lesson + 1); else endTut(true) }, 800)
+    } else { $('foot').textContent = '很好！把剩下的一对也消掉'; restoreTut() }
+    return
+  }
+  if (!left(b.cells)) {
+    save.wins[b.lv]++; save.game = null; persist(); lock = true
+    setTimeout(() => result(true), 500)
+    return
+  }
+  persist()
+  if (!allMoves(b, true).length) setTimeout(stuck, 400)
+}
+function stuck() {
+  const acts = b.shuffles ? [[`洗牌（剩 ${b.shuffles} 次）`, doShuffle]] : []
+  modal(`<h1>没有可消除的了</h1><p>当前完成度 ${pct()}%。</p>`, [...acts, ['结算', () => result(false)], ['重开', restart]])
+}
+
+function tutMove() {
+  const L = LESSONS[lesson], [x, y, d, k] = L.move
+  if (left(b.cells) === L.tiles.length) return { i: y * b.w + x, d, k }
+  return allMoves(b, true)[0]
+}
+function restoreTut() { if (lesson >= 0 && !lock) { const m = tutMove(); if (m) showMove(m) } }
+function startLesson(n) {
+  close(); lesson = n
+  b = { w: 6, h: 5, cells: Array(30).fill(null) }
+  LESSONS[n].tiles.forEach(([x, y, c]) => { b.cells[y * 6 + x] = c })
+  build(); restoreTut()
+}
+function endTut(done) {
+  save.seen = true; persist(); lesson = -1; lock = false
+  if (done) modal('<div class="icons">🎉</div><h1>教程完成</h1><p>已经对齐的一对也可以直接点击消除。<br>每局有 2 次提示和 2 次洗牌。</p>', [['开始游戏', () => (save.game ? play(save.game) : newRound(0))]])
+  else if (save.game) play(save.game); else newRound(0)
+}
+
+function play(g) { close(); lesson = -1; b = save.game = g; persist(); build(); if (!allMoves(b, true).length) stuck() }
+function newRound(lv) { play(newBoard(lv, innerHeight > innerWidth)) }
+function restart() { b.cells = b.start.slice(); b.hints = b.shuffles = 2; play(b) }
+function doShuffle() {
+  if (pending) { cancel(pending); pending = null }
+  const cells = reshuffle(b)
+  if (!cells) { close(); $('foot').textContent = '这次没洗出可解的布局'; return }
+  b.cells = cells; b.shuffles--; play(b); $('foot').textContent = '已重新洗牌'
+}
+
+function modal(html, acts, home) {
+  $('modal').innerHTML = html + '<div class="actions"></div>'
+  acts.forEach(([label, fn], n) => {
+    const el = document.createElement('button'); el.className = 'btn' + (n ? '' : ' main'); el.textContent = label; el.onclick = fn
+    $('modal').querySelector('.actions').appendChild(el)
+  })
+  $('overlay').classList.toggle('home', !!home); $('overlay').hidden = false
+}
+const close = () => { $('overlay').hidden = true }
+function exit() { persist(); location.href = '../../' }
+function result(win) {
+  const lv = b.lv, p = pct(), n = (b.cells.length - left(b.cells)) / 2
+  save.game = null; persist(); lock = true
+  modal(`<h1>${win ? '全部消除！' : '本局结算'}</h1><div class="big">${p}%</div><p>${LEVELS[lv].name}难度 · 消除了 ${n} 对<br>该难度累计通关 ${save.wins[lv]} 次</p>`,
+    [['再来一局', () => newRound(lv)], ['返回主页', home]])
+}
+function home() {
+  if (pending) { cancel(pending); pending = null }
+  drag = null; lock = true; persist()
+  const acts = []
+  if (save.game) acts.push([`继续游戏（${LEVELS[save.game.lv].name} ${Math.floor(100 * (1 - left(save.game.cells) / save.game.cells.length))}%）`, () => play(save.game)])
+  LEVELS.forEach((L, i) => acts.push([`新游戏 · ${L.name}（${L.kinds} 种图案）`, () => (save.game ? modal('<h1>开始新游戏？</h1><p>当前保存的进度会被覆盖。</p>', [['开始', () => newRound(i)], ['返回', home]], true) : newRound(i))]))
+  acts.push(['新手教程', () => startLesson(0)], ['返回合辑', exit])
+  modal(`<div class="icons">🍓🎃🐸🐾</div><h1>物品碰碰碰</h1><p>拖动方块，让相同的图案连成一线。</p><p>累计通关：${LEVELS.map((L, i) => `${L.name} ${save.wins[i]}`).join(' · ')}</p>`, acts, true)
+}
+
+$('exit').onclick = exit
+$('home').onclick = home
+$('skip').onclick = () => endTut(false)
+$('hint').onclick = () => {
+  if (lock || !b.hints) return
+  if (pending) { cancel(pending); pending = null }
+  const ms = allMoves(b)
+  if (!ms.length) return stuck()
+  const m = ms[ri(ms.length)]
+  b.hints--; persist(); hud(); showMove(m)
+  $('foot').textContent = m.k ? '把青框方块拖到虚线框里' : '点击黄框里的方块'
+}
+$('shuf').onclick = () => { if (!lock && b.shuffles) doShuffle() }
+$('again').onclick = () => { if (!lock) modal('<h1>重新开始？</h1><p>回到本局开局时的布局。</p>', [['重开', restart], ['继续游戏', close]]) }
+$('settle').onclick = () => { if (!lock) modal(`<h1>现在结算？</h1><p>当前完成度 ${pct()}%，结算后本局结束。</p>`, [['结算', () => result(false)], ['继续游戏', close]]) }
+
+if (!save.seen) startLesson(0); else if (save.game) play(save.game); else home()
+</script>
+</body>
+</html>

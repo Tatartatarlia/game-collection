@@ -23,7 +23,7 @@ export default function App() {
   return (
     <div className="page">
       <header className="hero">
-        <p className="eyebrow">二十二款小游戏</p>
+        <p className="eyebrow">二十三款小游戏</p>
         <h1>小游戏合辑</h1>
         <p className="lead">从下面选一款开始。每款游戏都是单独的一页，玩完可以回到这里换另一款。</p>
         <label className="search">

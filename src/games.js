@@ -153,4 +153,11 @@ export const games = [
     tag: '消除',
     accent: '#9c4a3c',
   },
+  {
+    id: 'item-pop',
+    title: '物品碰碰碰',
+    blurb: '沿行或列拖动方块，让相同的图案连成一线就能消除。',
+    tag: '消除',
+    accent: '#9a6b45',
+  },
 ]
