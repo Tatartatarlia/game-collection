@@ -22,6 +22,7 @@ const viteGames = [
   'hanoi',
   'nectar-pour',
   'dada-drink',
+  'ice-crystal',
 ]
 
 const backButton = `
@@ -47,7 +48,7 @@ function rewriteRootUrls(html) {
 function prepareHtml(file) {
   let html = fs.readFileSync(file, 'utf8')
   html = rewriteRootUrls(html)
-  if (!html.includes('data-collection-back')) {
+  if (!html.includes('data-collection-back') && !file.includes(`${path.sep}ice-crystal${path.sep}`)) {
     html = html.replace(/<\/body>/i, `${backButton}</body>`)
   }
   fs.writeFileSync(file, html)

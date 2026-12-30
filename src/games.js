@@ -111,4 +111,11 @@ export const games = [
     tag: '对弈',
     accent: '#c45c48',
   },
+  {
+    id: 'ice-crystal',
+    title: '冰晶消除',
+    blurb: '把冰晶拖上六边形棋盘，任意方向填满一行就能消除。可存档、买道具。',
+    tag: '消除',
+    accent: '#4f8fb3',
+  },
 ]
