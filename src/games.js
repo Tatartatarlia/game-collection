@@ -125,4 +125,11 @@ export const games = [
     tag: '培育',
     accent: '#e2b23a',
   },
+  {
+    id: 'ridge-dragon',
+    title: '嵴锋龙试炼',
+    blurb: '和小嵴锋龙一起向下挖，清除同色岩砖，小心落石并突破百米分界。',
+    tag: '技巧',
+    accent: '#c45c32',
+  },
 ]
