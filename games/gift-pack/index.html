@@ -159,8 +159,13 @@ function upgrade(game) {
     let seq = 0
     game.board.forEach((t, i) => { if (t) game.placedAt[i] = ++seq })
     game.placeSeq = seq
-  } else if (typeof game.placeSeq !== 'number') {
-    game.placeSeq = Math.max(0, ...game.placedAt)
+  } else {
+    let seq = Math.max(0, Number(game.placeSeq) || 0, ...game.placedAt.map((n) => (n > 0 ? n : 0)))
+    for (let i = 0; i < size; i++) {
+      if (!game.board[i]) game.placedAt[i] = 0
+      else if (!(game.placedAt[i] > 0)) game.placedAt[i] = ++seq
+    }
+    game.placeSeq = seq
   }
   game.hand = game.hand.map(fix)
   return game
@@ -182,20 +187,21 @@ function group(board, start, k) {
 }
 const clone = (b) => b.map((t) => (t ? t.slice() : null))
 
-// 从参与合并的一组托盘里选目标盘：优先选只装 k 的托盘（更容易凑满打包）；
-// 否则选 k 最多且还有空位的托盘，避免在混合托盘之间来回搬动
+// 相邻托盘触发合并时，同一种物品只向这组托盘中最先放置的那一个移动；
+// 它没有空位时这次先不移动，避免反过来把物品搬进后放置的托盘。
+// 没有放置时间（例如直接结算的测试棋盘）时才退回按纯托盘、同类数量排序。
 function pickDest(board, g, k, placedAt = []) {
-  const trays = g.filter((i) => board[i])
-  const room = (i) => count(board[i], null)
-  // 放置时间越早序号越小；同类数量相同时优先搬到更早放置的托盘
-  const age = (i) => placedAt[i] || 0
-  const pure = trays.filter((i) => kindsIn(board[i]).length === 1 && count(board[i], k) > 0 && room(i) > 0)
-  if (pure.length) return pure.sort((a, b) => count(board[b], k) - count(board[a], k) || age(a) - age(b) || room(b) - room(a) || a - b)[0]
-  const withRoom = trays.filter((i) => kindsIn(board[i]).length > 1 && count(board[i], k) > 0 && room(i) > 0)
-  if (!withRoom.length) return null
-  const most = Math.max(...trays.map((i) => count(board[i], k)))
-  const best = withRoom.filter((i) => count(board[i], k) === most)
-  return best.length ? best.sort((a, b) => age(a) - age(b) || room(b) - room(a) || a - b)[0] : null
+  const trays = g.filter((i) => board[i] && count(board[i], k) > 0)
+  if (!trays.length) return null
+  const age = (i) => (placedAt[i] > 0 ? placedAt[i] : 1e15)
+  const pure = (i) => (kindsIn(board[i]).length === 1 ? 0 : 1)
+  const [to] = trays.sort((a, b) =>
+    age(a) - age(b) ||
+    pure(a) - pure(b) ||
+    count(board[b], k) - count(board[a], k) ||
+    count(board[b], null) - count(board[a], null) ||
+    a - b)
+  return count(board[to], null) > 0 ? to : null
 }
 
 // 只把 k 类物品移到目标盘 to；其余物品留在原托盘里，靠前排列，不另开新托盘分装
@@ -291,9 +297,18 @@ function resolve(board, placedAt = []) {
 function place(game, h, i, rng = Math.random) {
   if (!game.hand[h] || game.board[i] || status(game) !== 'play') return null
   if (game.locked && game.locked[i]) return null
-  if (!Array.isArray(game.placedAt) || game.placedAt.length !== game.board.length) game.placedAt = Array(game.board.length).fill(0)
+  if (!Array.isArray(game.placedAt) || game.placedAt.length !== game.board.length) {
+    game.placedAt = Array(game.board.length).fill(0)
+    game.placeSeq = 0
+  }
+  // 旧存档或测试棋盘里已有托盘缺少放置时间时，按当前棋盘顺序补上，保证新放的托盘一定更晚
+  let seq = Math.max(0, Number(game.placeSeq) || 0, ...game.placedAt.map((n) => (n > 0 ? n : 0)))
+  for (let j = 0; j < game.board.length; j++) {
+    if (!game.board[j]) game.placedAt[j] = 0
+    else if (!(game.placedAt[j] > 0)) game.placedAt[j] = ++seq
+  }
   game.board[i] = game.hand[h].slice()
-  game.placeSeq = (game.placeSeq || 0) + 1
+  game.placeSeq = ++seq
   game.placedAt[i] = game.placeSeq
   game.hand[h] = null
   const steps = resolve(game.board, game.placedAt)
@@ -522,7 +537,7 @@ function askReset() {
 function rules(back, extra = []) {
   modal(`<h1>打包礼物</h1><ol>
   <li>底栏每次给出 3 个托盘，拖到棋盘空格上，也可以先点托盘再点空格。3 个都放完才会换下一批。</li>
-  <li>上下左右相邻的托盘里有同类物品时，这类物品会集中到已有的托盘里（优先集中到只装这一类、或同类物品最多的托盘；同类数量相同时优先放置更早的托盘），只移动这一类物品。混合托盘里其余物品留在原托盘并靠前排好，不会另开新托盘分装。</li>
+  <li>上下左右相邻的托盘里有同类物品时，这类物品会优先集中到其中最先放置的托盘（不论它是单一种类还是混合托盘）；只移动这一类物品，其余物品留在各自托盘并靠前排好，不会另开新托盘分装。后放置的托盘被搬空后会消失；若最先放置的托盘已满，这次暂不移动。</li>
   <li>一个托盘集齐 6 个同类物品，就会自动打包成礼品盒。</li>
   <li>打包后或被搬空的托盘会消失，空出位置。</li>
   <li>关卡模式完成指定数量的礼品即可过关；棋盘放满则失败。</li>
