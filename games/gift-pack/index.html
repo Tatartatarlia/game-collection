@@ -187,23 +187,101 @@ function group(board, start, k) {
 }
 const clone = (b) => b.map((t) => (t ? t.slice() : null))
 
-// 相邻托盘触发合并时，同一种物品优先移到这组托盘里最先放置且还有空位的那一个。
-// 只有最先放置的托盘已满时，才改让只装 k 的托盘接收（这样能凑满 6 个打包，避免被混合托盘卡住）；
-// 若连纯托盘也没有空位，这次就先不移动。
+// 规划把哪些托盘里的 k 搬进 to。先尽量整类搬空混装托盘里的 k，让最多的托盘变成只装一种；
+// 还有空位时再搬空能完整并进来的纯托盘，最后才从剩下的托盘里搬一部分。
+function movePlan(board, g, k, to) {
+  const taken = new Map()
+  let room = count(board[to], null)
+  if (room <= 0) return taken
+  const sources = g
+    .filter((i) => i !== to && board[i] && count(board[i], k) > 0)
+    .map((i) => ({ i, n: count(board[i], k), kinds: kindsIn(board[i]).length }))
+  if (!sources.length) return taken
+
+  const mixed = sources.filter((s) => s.kinds > 1)
+  const dp = Array.from({ length: room + 1 }, () => null)
+  dp[0] = { count: 0, twos: 0, pick: [] }
+  for (const s of mixed) {
+    for (let r = room; r >= s.n; r--) {
+      const prev = dp[r - s.n]
+      if (!prev) continue
+      const cand = { count: prev.count + 1, twos: prev.twos + Number(s.kinds === 2), pick: [...prev.pick, s.i] }
+      const cur = dp[r]
+      if (!cur || cand.count > cur.count || (cand.count === cur.count && cand.twos > cur.twos)) dp[r] = cand
+    }
+  }
+  let best = dp[0], bestRoom = 0
+  for (let r = 1; r <= room; r++) {
+    const c = dp[r]
+    if (!c) continue
+    if (c.count > best.count || (c.count === best.count && (c.twos > best.twos || (c.twos === best.twos && r < bestRoom)))) {
+      best = c; bestRoom = r
+    }
+  }
+  for (const i of best.pick) {
+    const n = count(board[i], k)
+    taken.set(i, n)
+    room -= n
+  }
+
+  // 尽量先把只装 k 的小托盘完整并进来，腾出棋盘格子
+  const pure = sources.filter((s) => s.kinds === 1).sort((a, b) => a.n - b.n || a.i - b.i)
+  for (const s of pure) {
+    if (s.n <= room) { taken.set(s.i, s.n); room -= s.n }
+  }
+  // 余下的空位优先从还没搬空的混装托盘里拿一部分，让它们以后更容易被整类搬空
+  const rest = sources.filter((s) => !taken.has(s.i))
+    .sort((a, b) => Number(a.kinds === 1) - Number(b.kinds === 1) || a.n - b.n || a.i - b.i)
+  for (const s of rest) {
+    if (!room) break
+    const n = Math.min(room, s.n)
+    taken.set(s.i, n)
+    room -= n
+  }
+  return taken
+}
+
+// 按规划移动后，这组托盘的混装程度与占用格数（目标盘凑满 6 个会立刻打包消失）
+function planResult(board, g, k, to, taken) {
+  let incoming = 0
+  for (const n of taken.values()) incoming += n
+  const packs = kindsIn(board[to]).length === 1 && count(board[to], k) + incoming === CAP
+  let excess = 0, mixed = 0, nonempty = 0
+  for (const i of g) {
+    if (!board[i] || (i === to && packs)) continue
+    const ks = kindsIn(board[i])
+    let kinds = ks.length
+    if (i !== to && (taken.get(i) || 0) === count(board[i], k)) kinds = ks.filter((x) => x !== k).length
+    if (kinds > 0) nonempty++
+    if (kinds > 1) { excess += kinds - 1; mixed++ }
+  }
+  return { excess, mixed, nonempty }
+}
+
+// 选接收 k 的目标盘：先让托盘尽量只装一种（少一个混装托盘 / 少一种混装），
+// 效果相同时才按放置时间选更早的。若移动只会让混装托盘之间来回搬运，则不移动。
 function pickDest(board, g, k, placedAt = []) {
   const trays = g.filter((i) => board[i] && count(board[i], k) > 0)
-  if (!trays.length) return null
+  const init = { excess: 0, mixed: 0, nonempty: 0 }
+  for (const i of trays) {
+    const ks = kindsIn(board[i])
+    init.nonempty++
+    if (ks.length > 1) { init.excess += ks.length - 1; init.mixed++ }
+  }
   const age = (i) => (placedAt[i] > 0 ? placedAt[i] : 1e15)
-  const room = (i) => count(board[i], null)
-  const byAge = (a, b) =>
-    age(a) - age(b) ||
-    count(board[b], k) - count(board[a], k) ||
-    room(b) - room(a) ||
-    a - b
-  const earliest = trays.slice().sort(byAge)[0]
-  if (room(earliest) > 0) return earliest
-  const pure = trays.filter((i) => i !== earliest && kindsIn(board[i]).length === 1 && room(i) > 0)
-  return pure.length ? pure.sort(byAge)[0] : null
+  const cands = []
+  for (const i of trays) {
+    if (count(board[i], null) <= 0) continue
+    const taken = movePlan(board, g, k, i)
+    if (!taken.size) continue
+    const res = planResult(board, g, k, i, taken)
+    const progress = res.excess < init.excess ||
+      (res.excess === init.excess && (res.mixed < init.mixed || res.nonempty < init.nonempty))
+    if (progress) cands.push({ i, ...res, age: age(i) })
+  }
+  if (!cands.length) return null
+  cands.sort((a, b) => a.excess - b.excess || a.mixed - b.mixed || a.age - b.age || a.i - b.i)
+  return cands[0].i
 }
 
 // 只把 k 类物品移到目标盘 to；其余物品留在原托盘里，靠前排列，不另开新托盘分装
@@ -213,18 +291,16 @@ function redistribute(board, g, k, to) {
     const t = board[i] || []
     records.set(i, t.map((x, s) => ({ k: x, from: i, s })).filter((r) => r.k !== null))
   }
-  const pureOf = (i) => kindsIn(board[i]).length === 1
-  const sources = g.filter((i) => i !== to && board[i] && count(board[i], k) > 0)
-    .sort((a, b) => count(board[a], k) - count(board[b], k) || Number(!pureOf(a)) - Number(!pureOf(b)) || a - b)
-  let room = count(board[to], null)
+  const taken = movePlan(board, g, k, to)
   const incoming = []
-  for (const i of sources) {
-    if (!room) break
+  for (const i of g) {
+    if (i === to) continue
+    const n = taken.get(i) || 0
+    if (!n) continue
     const list = records.get(i)
-    const moving = list.filter((r) => r.k === k).slice(0, room)
+    const moving = list.filter((r) => r.k === k).slice(0, n)
     for (const r of moving) list.splice(list.indexOf(r), 1)
     incoming.push(...moving)
-    room -= moving.length
   }
   const arrange = (list) => {
     const order = []
@@ -539,7 +615,7 @@ function askReset() {
 function rules(back, extra = []) {
   modal(`<h1>打包礼物</h1><ol>
   <li>底栏每次给出 3 个托盘，拖到棋盘空格上，也可以先点托盘再点空格。3 个都放完才会换下一批。</li>
-  <li>上下左右相邻的托盘里有同类物品时，这类物品会集中到其中最先放置且还有空位的托盘；如果最先放置的托盘已满，则改由只装这一类且有位的托盘接收（便于凑满打包）。只移动这一类物品，其余物品留在各自托盘并靠前排好，不会另开新托盘分装。后放置的托盘被搬空后会消失；若没有可用空位，这次暂不移动。</li>
+  <li>上下左右相邻的托盘里有同类物品时，会按种类分别移动，先尽量让托盘只装一种物品（优先把混装托盘里的这一类整类搬走）；在都能达到相同效果时，才优先选择放置更早的托盘接收。只移动这一类物品，其余物品留在各自托盘并靠前排好，不会另开新托盘分装。后放置的托盘被搬空后会消失；若移动只会让混装托盘之间来回搬运，则这次暂不移动。</li>
   <li>一个托盘集齐 6 个同类物品，就会自动打包成礼品盒。</li>
   <li>打包后或被搬空的托盘会消失，空出位置。</li>
   <li>关卡模式完成指定数量的礼品即可过关；棋盘放满则失败。</li>
