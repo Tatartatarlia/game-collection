@@ -24,7 +24,10 @@ header { flex:none; display:flex; align-items:center; gap:8px; padding:max(10px,
 .goal.bump strong { animation:bump .4s; display:inline-block; }
 main { flex:1; min-height:0; container-type:size; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:8px; }
 #board { --c:min(24cqw, 30cqh); display:grid; grid-template-columns:repeat(4,var(--c)); grid-auto-rows:calc(var(--c)*.7); gap:calc(var(--c)*.03); }
+#board.tall { --c:min(24cqw, 20cqh); }
 .cell { background:#e2d5c6; border-radius:6px; position:relative; }
+.cell.locked { background:#c9b8a2; box-shadow:inset 0 0 0 2px #ab9378; }
+.cell.locked::after { content:'🔒'; position:absolute; inset:0; display:grid; place-items:center; font-size:calc(var(--c)*.3); opacity:.55; }
 .cell.over { background:#f3d39a; box-shadow:inset 0 0 0 2px #d79a45; }
 .tray { position:absolute; inset:0; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(2,1fr); gap:2px; padding:3px; background:#7c3a31; border:2px solid var(--gold); border-radius:7px; box-shadow:0 3px 0 #5e2a23,0 5px 8px rgba(60,20,10,.25); container-type:size; }
 .slot { background:#a5564a; border-radius:4px; display:grid; place-items:center; box-shadow:inset 0 1px 3px rgba(60,20,10,.4); min-height:0; min-width:0; }
@@ -80,7 +83,7 @@ footer { flex:none; display:grid; grid-template-columns:repeat(3,1fr); gap:calc(
 <div class="overlay" id="overlay" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
 
 <script id="logic">
-const N = 4, CAP = 6, HAND = 3
+const N = 4, CAP = 6, HAND = 3, ENDLESS_ROWS = 6
 const ITEMS = [
   { icon: '🍊', name: '橘子' }, { icon: '🍵', name: '清茶' }, { icon: '🥮', name: '月饼' },
   { icon: '🧧', name: '红包' }, { icon: '💎', name: '宝石' }, { icon: '🍑', name: '蜜桃' }, { icon: '🍇', name: '葡萄' },
@@ -129,27 +132,43 @@ function makeHand(game, rng) {
   return Array.from({ length: HAND }, () => makeTray(infoOf(game), pairs, rng))
 }
 function newGame(level, rng) {
-  const game = { level, board: Array(N * N).fill(null), hand: [], packed: 0 }
+  const size = (level === ENDLESS ? ENDLESS_ROWS : N) * N
+  const game = { level, board: Array(size).fill(null), hand: [], packed: 0, locked: Array(size).fill(false) }
+  if (level === ENDLESS) for (let i = 0; i < N; i++) { game.locked[i] = true; game.locked[size - N + i] = true }
   game.hand = makeHand(game, rng)
   return game
 }
-// 整理旧存档：保留所有物品，只把每个托盘排整齐
+// 整理旧存档：保留所有物品，只把每个托盘排整齐；旧版无限模式 4x4 存档迁移到 6x4
 function upgrade(game) {
   const fix = (t) => (t ? tidy(t) : t)
-  game.board = game.board.map(fix); game.hand = game.hand.map(fix)
+  const size = (game.level === ENDLESS ? ENDLESS_ROWS : N) * N
+  const legacy = game.level === ENDLESS && game.board.length === N * N
+  if (game.board.length !== size) {
+    const board = Array(size).fill(null)
+    game.board.forEach((t, i) => { board[i + (legacy ? N : 0)] = fix(t) })
+    game.board = board
+  } else {
+    game.board = game.board.map(fix)
+  }
+  if (legacy || !Array.isArray(game.locked) || game.locked.length !== size) {
+    game.locked = Array(size).fill(false)
+    if (game.level === ENDLESS) for (let i = 0; i < N; i++) { game.locked[i] = true; game.locked[size - N + i] = true }
+  }
+  game.hand = game.hand.map(fix)
   return game
 }
 
-function neighbors(i) {
+function neighbors(i, rows = N) {
   const r = Math.floor(i / N), c = i % N, out = []
-  if (r > 0) out.push(i - N); if (r < N - 1) out.push(i + N)
+  if (r > 0) out.push(i - N); if (r < rows - 1) out.push(i + N)
   if (c > 0) out.push(i - 1); if (c < N - 1) out.push(i + 1)
   return out
 }
 function group(board, start, k) {
+  const rows = board.length / N
   const seen = [start]
   for (let i = 0; i < seen.length; i++)
-    for (const j of neighbors(seen[i]))
+    for (const j of neighbors(seen[i], rows))
       if (!seen.includes(j) && board[j] && board[j].includes(k)) seen.push(j)
   return seen
 }
@@ -261,16 +280,23 @@ function resolve(board) {
 
 function place(game, h, i, rng = Math.random) {
   if (!game.hand[h] || game.board[i] || status(game) !== 'play') return null
+  if (game.locked && game.locked[i]) return null
   game.board[i] = game.hand[h].slice()
   game.hand[h] = null
   const steps = resolve(game.board)
   game.packed += steps.filter((s) => s.type === 'pack').length
+  // 打包完成后，解锁相邻的锁定格
+  for (const s of steps.filter((s) => s.type === 'pack')) {
+    for (const j of neighbors(s.at, game.board.length / N)) {
+      if (game.locked && game.locked[j]) game.locked[j] = false
+    }
+  }
   if (game.hand.every((t) => !t)) game.hand = makeHand(game, rng)
   return steps
 }
 function status(game) {
   if (game.packed >= infoOf(game).goal) return 'win'
-  if (game.board.every(Boolean)) return 'lose'
+  if (game.board.every((t, i) => (game.locked && game.locked[i]) || t)) return 'lose'
   return 'play'
 }
 </script>
@@ -287,7 +313,7 @@ let busy = false, sel = -1, drag = null
 const isEndless = () => game.level === ENDLESS
 
 function load() {
-  const ok = (g) => g && g.board && g.board.length === N * N && g.hand && g.hand.length === HAND
+  const ok = (g) => g && g.board && (g.board.length === N * N || (g.level === ENDLESS && g.board.length === N * ENDLESS_ROWS)) && g.hand && g.hand.length === HAND
   try {
     const s = JSON.parse(localStorage.getItem(STORE))
     if (s && ok(s.game)) {
@@ -310,9 +336,15 @@ function persist() {
   try { localStorage.setItem(STORE, JSON.stringify(save)) } catch {}
 }
 
-$('board').innerHTML = Array.from({ length: N * N }, (_, i) => `<div class="cell" data-i="${i}"></div>`).join('')
 $('hand').innerHTML = Array.from({ length: HAND }, (_, i) => `<div class="hold" data-h="${i}"></div>`).join('')
-const cells = [...$('board').children], holds = [...$('hand').children]
+const holds = [...$('hand').children]
+let cells = []
+function buildBoard(size) {
+  $('board').innerHTML = Array.from({ length: size }, (_, i) => `<div class="cell" data-i="${i}"></div>`).join('')
+  cells = [...$('board').children]
+  $('board').classList.toggle('tall', size > N * N)
+}
+buildBoard(game.board.length)
 const trayHtml = (t, cls = '') => `<div class="tray ${cls}">${t.map((k) => `<div class="slot">${k === null ? '' : `<span class="item" title="${ITEMS[k].name}">${ITEMS[k].icon}</span>`}</div>`).join('')}</div>`
 
 function renderGoal() {
@@ -329,7 +361,7 @@ function renderGoal() {
   $('prog').textContent = `${n}/${goal}`
   $('bar').style.width = `${(n / goal) * 100}%`
 }
-function renderBoard(b) { cells.forEach((c, i) => { c.innerHTML = b[i] ? trayHtml(b[i]) : '' }) }
+function renderBoard(b) { cells.forEach((c, i) => { c.innerHTML = b[i] ? trayHtml(b[i]) : ''; c.classList.toggle('locked', !!(game.locked && game.locked[i])) }) }
 function renderHand(fresh) {
   holds.forEach((el, h) => {
     const t = game.hand[h]
@@ -396,14 +428,14 @@ async function put(h, i) {
   await animate(steps)
   renderHand(last)
   busy = false
-  const left = game.board.filter((c) => !c).length
+  const left = game.board.filter((c, i) => !c && !(game.locked && game.locked[i])).length
   $('tip').textContent = left <= 4 ? `只剩 ${left} 个空位了` : TIP
   checkEnd()
 }
 
 function cellAt(x, y) {
   const i = cells.findIndex((c) => { const r = c.getBoundingClientRect(); return x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2 })
-  return i >= 0 && !game.board[i] ? i : -1
+  return i >= 0 && !game.board[i] && !(game.locked && game.locked[i]) ? i : -1
 }
 function mark(i) { cells.forEach((c, j) => c.classList.toggle('over', j === i)) }
 
@@ -460,7 +492,7 @@ function modal(html, actions = []) {
   $('overlay').hidden = false
 }
 const close = () => { $('overlay').hidden = true }
-function enter(g) { game = g; persist(); close(); renderAll(); checkEnd() }
+function enter(g) { game = g; if (cells.length !== g.board.length) buildBoard(g.board.length); persist(); close(); renderAll(); checkEnd() }
 function start(level) {
   const g = newGame(level)
   if (level === ENDLESS) g.prevBest = save.best
@@ -479,6 +511,7 @@ function rules(back, extra = []) {
   <li>一个托盘集齐 6 个同类物品，就会自动打包成礼品盒。</li>
   <li>打包后或被搬空的托盘会消失，空出位置。</li>
   <li>关卡模式完成指定数量的礼品即可过关；棋盘放满则失败。</li>
+  <li>无限模式下棋盘上下各多出一行锁定格：在锁定格旁边的可用格完成一次打包，相邻的锁定格就会解锁，解锁后可以放托盘。</li>
   <li>无限模式没有上限，打包越多难度越高。进度自动保存，可在菜单里重置，历史最高会一直保留。</li></ol>`, [['知道了', back], ...extra])
 }
 function levels() {
