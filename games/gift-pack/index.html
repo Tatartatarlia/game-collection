@@ -102,7 +102,7 @@ const fill = (items) => [...items, ...Array(CAP - items.length).fill(null)]
 // 同类挨在一起，从第一格起依次排满
 const tidy = (t) => fill(kindsIn(t).flatMap((k) => Array(count(t, k)).fill(k)))
 
-// 同一时间场上每种物品只和一种物品混装，保证合并后每个托盘都能只装一类
+// 同一时间场上每种物品只和一种物品混装，让新给出的托盘更容易与场上托盘合并
 function pairsOf(trays) {
   const pairs = new Map()
   for (const t of trays) {
@@ -133,19 +133,9 @@ function newGame(level, rng) {
   game.hand = makeHand(game, rng)
   return game
 }
-// 整理旧存档
+// 整理旧存档：保留所有物品，只把每个托盘排整齐
 function upgrade(game) {
-  const pairs = new Map()
-  const fix = (t) => {
-    if (!t) return t
-    const ks = kindsIn(t)
-    if (ks.length > 1) {
-      const [a, b] = ks
-      if (ks.length > 2 || (pairs.get(a) ?? b) !== b || (pairs.get(b) ?? a) !== a) return fill(Array(Math.min(CAP - 1, CAP - count(t, null))).fill(a))
-      pairs.set(a, b); pairs.set(b, a)
-    }
-    return tidy(t)
-  }
+  const fix = (t) => (t ? tidy(t) : t)
   game.board = game.board.map(fix); game.hand = game.hand.map(fix)
   return game
 }
@@ -165,53 +155,68 @@ function group(board, start, k) {
 }
 const clone = (b) => b.map((t) => (t ? t.slice() : null))
 
-// 把 g 这些格子里的物品按类分盘，k 类放进 to。返回是否还有暂存的混装托盘
+// 从参与合并的一组托盘里选目标盘：优先选只装 k 的托盘（更容易凑满打包）；
+// 否则选 k 最多且还有空位的托盘，避免在混合托盘之间来回搬动
+function pickDest(board, g, k) {
+  const trays = g.filter((i) => board[i])
+  const room = (i) => count(board[i], null)
+  const pure = trays.filter((i) => kindsIn(board[i]).length === 1 && count(board[i], k) > 0 && room(i) > 0)
+  if (pure.length) return pure.sort((a, b) => count(board[b], k) - count(board[a], k) || room(b) - room(a) || a - b)[0]
+  const withRoom = trays.filter((i) => kindsIn(board[i]).length > 1 && count(board[i], k) > 0 && room(i) > 0)
+  if (!withRoom.length) return null
+  const most = Math.max(...trays.map((i) => count(board[i], k)))
+  const best = withRoom.filter((i) => count(board[i], k) === most)
+  return best.length ? best.sort((a, b) => room(b) - room(a) || a - b)[0] : null
+}
+
+// 只把 k 类物品移到目标盘 to；其余物品留在原托盘里，靠前排列，不另开新托盘分装
 function redistribute(board, g, k, to) {
-  const pool = new Map([[k, []]])
-  for (const i of g) (board[i] || []).forEach((x, s) => {
-    if (x === null) return
-    if (!pool.has(x)) pool.set(x, [])
-    pool.get(x).push({ from: i, s, k: x })
-  })
-  const dest = new Map(g.map((i) => [i, []]))
-  const take = (i, items, n) => {
-    items.sort((a, b) => (b.from === i) - (a.from === i))
-    dest.get(i).push(...items.splice(0, n))
+  const records = new Map()
+  for (const i of g) {
+    const t = board[i] || []
+    records.set(i, t.map((x, s) => ({ k: x, from: i, s })).filter((r) => r.k !== null))
   }
-  const open = () => g.filter((i) => !dest.get(i).length)
-  const left = () => [...pool.values()].filter((a) => a.length).sort((a, b) => b.length - a.length)
-  const pick = (items) => {
-    const own = (i) => items.filter((it) => it.from === i).length
-    return open().sort((a, b) => own(b) - own(a) || a - b)[0]
+  const pureOf = (i) => kindsIn(board[i]).length === 1
+  const sources = g.filter((i) => i !== to && board[i] && count(board[i], k) > 0)
+    .sort((a, b) => count(board[a], k) - count(board[b], k) || Number(!pureOf(a)) - Number(!pureOf(b)) || a - b)
+  let room = count(board[to], null)
+  const incoming = []
+  for (const i of sources) {
+    if (!room) break
+    const list = records.get(i)
+    const moving = list.filter((r) => r.k === k).slice(0, room)
+    for (const r of moving) list.splice(list.indexOf(r), 1)
+    incoming.push(...moving)
+    room -= moving.length
   }
-  const need = left().reduce((n, a) => n + Math.ceil(a.length / CAP), 0)
-  const tight = need > g.length
-  if (pool.get(k).length && (!tight || pool.get(k).length >= CAP)) take(to, pool.get(k), CAP)
-  for (const items of left())
-    while (items.length && (!tight || items.length >= CAP) && open().length > (tight ? 1 : 0)) take(pick(items), items, CAP)
-  // 托盘暂时不够分：先凑满整盘打包，剩下的腾出位置后再分
-  const rest = left()
-  for (const items of rest) {
-    while (items.length) {
-      const room = (i) => CAP - dest.get(i).length
-      const i = open().length ? pick(items) : g.slice().sort((a, b) => room(b) - room(a) || a - b)[0]
-      take(i, items, room(i))
-    }
+  const arrange = (list) => {
+    const order = []
+    for (const r of list) if (!order.includes(r.k)) order.push(r.k)
+    return order.flatMap((kind) => list.filter((r) => r.k === kind))
   }
   const moves = []
-  for (const [i, items] of dest) {
-    const order = [...new Set(items.map((it) => it.k))]
-    items.sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k) || (b.from === i) - (a.from === i) || a.from - b.from || a.s - b.s)
-    items.forEach((it, d) => { if (it.from !== i || it.s !== d) moves.push({ ...it, to: i, d }) })
-    board[i] = items.length ? fill(items.map((it) => it.k)) : null
+  for (const i of g) {
+    const list = arrange(i === to ? [...records.get(i), ...incoming] : records.get(i))
+    list.forEach((r, d) => { if (r.from !== i || r.s !== d) moves.push({ ...r, to: i, d }) })
+    board[i] = list.length ? fill(list.map((r) => r.k)) : null
   }
-  return { moves, again: tight }
+  return { moves, again: false }
 }
 
 // 放置后反复结算，返回每一步动画所需的信息
 function resolve(board) {
   const steps = []
   for (let guard = 0; guard < 60; guard++) {
+    let packed = false
+    for (let j = 0; j < board.length; j++) {
+      if (board[j] && board[j][0] !== null && count(board[j], board[j][0]) === CAP) {
+        const kind = board[j][0]
+        board[j] = null
+        steps.push({ type: 'pack', at: j, k: kind, board: clone(board) })
+        packed = true
+      }
+    }
+    if (packed) continue
     const options = [], visited = new Set()
     for (let i = 0; i < board.length; i++) {
       if (!board[i]) continue
@@ -230,23 +235,26 @@ function resolve(board) {
       return total ? maxTray / total : 0
     }
     options.sort((a, b) => focus(b) - focus(a) || b.g.length - a.g.length || Math.min(...a.g) - Math.min(...b.g))
-    const { k, g } = options[0]
-    // 同类物品集中到已有该类最多的托盘（并列时取位置靠前的），而不是随机分配
-    const to = g.slice().sort((a, b) => count(board[b], k) - count(board[a], k) || a - b)[0]
-    for (let round = 0; round < 4; round++) {
+    let acted = false
+    for (const { k, g } of options) {
+      const to = pickDest(board, g, k)
+      if (to === null) continue
       const before = g.filter((j) => board[j])
-      const { moves, again } = redistribute(board, g, k, to)
+      const { moves } = redistribute(board, g, k, to)
+      if (!moves.length) continue
       const added = g.filter((j) => board[j] && !before.includes(j))
-      if (moves.length) steps.push({ type: 'move', moves, added, emptied: before.filter((j) => !board[j]), board: clone(board) })
+      steps.push({ type: 'move', moves, added, emptied: before.filter((j) => !board[j]), board: clone(board) })
       for (const j of g) {
-        if (board[j] && count(board[j], board[j][0]) === CAP) {
+        if (board[j] && board[j][0] !== null && count(board[j], board[j][0]) === CAP) {
           const kind = board[j][0]
           board[j] = null
           steps.push({ type: 'pack', at: j, k: kind, board: clone(board) })
         }
       }
-      if (!again || !g.some((j) => board[j])) break
+      acted = true
+      break
     }
+    if (!acted) break
   }
   return steps
 }
@@ -467,7 +475,7 @@ function askReset() {
 function rules(back, extra = []) {
   modal(`<h1>打包礼物</h1><ol>
   <li>底栏每次给出 3 个托盘，拖到棋盘空格上，也可以先点托盘再点空格。3 个都放完才会换下一批。</li>
-  <li>上下左右相邻的托盘里有同类物品时，这类物品会优先集中到同类物品最多的托盘，其他物品移到参与合并的别的托盘，让每个托盘只装一类。剩下的物品会从第一格起依次排好。</li>
+  <li>上下左右相邻的托盘里有同类物品时，这类物品会集中到已有的托盘里（优先集中到只装这一类、或同类物品最多的托盘），只移动这一类物品。混合托盘里其余物品留在原托盘并靠前排好，不会另开新托盘分装。</li>
   <li>一个托盘集齐 6 个同类物品，就会自动打包成礼品盒。</li>
   <li>打包后或被搬空的托盘会消失，空出位置。</li>
   <li>关卡模式完成指定数量的礼品即可过关；棋盘放满则失败。</li>
