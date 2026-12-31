@@ -160,4 +160,11 @@ export const games = [
     tag: '消除',
     accent: '#9a6b45',
   },
+  {
+    id: 'pin-dou',
+    title: '拼了个豆',
+    blurb: '点击错位拼豆送上环形传送带，让它们自动回到同色空槽。三十个图案等你收藏，进度自动保存。',
+    tag: '消除',
+    accent: '#f04bb2',
+  },
 ]
