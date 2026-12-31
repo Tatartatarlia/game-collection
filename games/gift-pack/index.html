@@ -187,21 +187,23 @@ function group(board, start, k) {
 }
 const clone = (b) => b.map((t) => (t ? t.slice() : null))
 
-// 相邻托盘触发合并时，同一种物品只向这组托盘中最先放置的那一个移动；
-// 它没有空位时这次先不移动，避免反过来把物品搬进后放置的托盘。
-// 没有放置时间（例如直接结算的测试棋盘）时才退回按纯托盘、同类数量排序。
+// 相邻托盘触发合并时，同一种物品优先移到这组托盘里最先放置且还有空位的那一个。
+// 只有最先放置的托盘已满时，才改让只装 k 的托盘接收（这样能凑满 6 个打包，避免被混合托盘卡住）；
+// 若连纯托盘也没有空位，这次就先不移动。
 function pickDest(board, g, k, placedAt = []) {
   const trays = g.filter((i) => board[i] && count(board[i], k) > 0)
   if (!trays.length) return null
   const age = (i) => (placedAt[i] > 0 ? placedAt[i] : 1e15)
-  const pure = (i) => (kindsIn(board[i]).length === 1 ? 0 : 1)
-  const [to] = trays.sort((a, b) =>
+  const room = (i) => count(board[i], null)
+  const byAge = (a, b) =>
     age(a) - age(b) ||
-    pure(a) - pure(b) ||
     count(board[b], k) - count(board[a], k) ||
-    count(board[b], null) - count(board[a], null) ||
-    a - b)
-  return count(board[to], null) > 0 ? to : null
+    room(b) - room(a) ||
+    a - b
+  const earliest = trays.slice().sort(byAge)[0]
+  if (room(earliest) > 0) return earliest
+  const pure = trays.filter((i) => i !== earliest && kindsIn(board[i]).length === 1 && room(i) > 0)
+  return pure.length ? pure.sort(byAge)[0] : null
 }
 
 // 只把 k 类物品移到目标盘 to；其余物品留在原托盘里，靠前排列，不另开新托盘分装
@@ -537,7 +539,7 @@ function askReset() {
 function rules(back, extra = []) {
   modal(`<h1>打包礼物</h1><ol>
   <li>底栏每次给出 3 个托盘，拖到棋盘空格上，也可以先点托盘再点空格。3 个都放完才会换下一批。</li>
-  <li>上下左右相邻的托盘里有同类物品时，这类物品会优先集中到其中最先放置的托盘（不论它是单一种类还是混合托盘）；只移动这一类物品，其余物品留在各自托盘并靠前排好，不会另开新托盘分装。后放置的托盘被搬空后会消失；若最先放置的托盘已满，这次暂不移动。</li>
+  <li>上下左右相邻的托盘里有同类物品时，这类物品会集中到其中最先放置且还有空位的托盘；如果最先放置的托盘已满，则改由只装这一类且有位的托盘接收（便于凑满打包）。只移动这一类物品，其余物品留在各自托盘并靠前排好，不会另开新托盘分装。后放置的托盘被搬空后会消失；若没有可用空位，这次暂不移动。</li>
   <li>一个托盘集齐 6 个同类物品，就会自动打包成礼品盒。</li>
   <li>打包后或被搬空的托盘会消失，空出位置。</li>
   <li>关卡模式完成指定数量的礼品即可过关；棋盘放满则失败。</li>
