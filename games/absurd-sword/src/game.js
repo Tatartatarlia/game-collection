@@ -218,7 +218,8 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
     const sizeRoll = rand(0.86, 1.16)
     const boss = usedShapes[shape] % 5 === 0
     const radius = (boss ? 42 : 30) * sizeRoll
-    const difficulty = 1 + progress * 0.55
+    // progress 为 0~100 的百分比，这里按 0~1 计算成长，避免两侧物品血量失控
+    const difficulty = 1 + (progress / 100) * 0.45
     const hp = Math.round(stage.hp * difficulty * (boss ? 1.9 : 1) * rand(0.88, 1.12))
     items.push({
       id: nextId++,

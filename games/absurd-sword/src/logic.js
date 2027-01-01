@@ -426,7 +426,7 @@ export const BOSS_STOP_GAP = 135
 
 export function stageBlockers(stage) {
   const bossDist = stage.target * 26
-  const baseHp = stage.hp * 22
+  const baseHp = stage.hp * 26
   const list = ELITE_FRACTIONS.map((fraction, index) => ({
     kind: 'elite',
     index,
@@ -434,7 +434,7 @@ export function stageBlockers(stage) {
     hp: Math.round(baseHp * (1 + index * 0.14)),
     maxHp: Math.round(baseHp * (1 + index * 0.14)),
   }))
-  const bossHp = Math.round(stage.hp * 45)
+  const bossHp = Math.round(stage.hp * 52)
   list.push({ kind: 'boss', index: 4, y: bossDist, hp: bossHp, maxHp: bossHp })
   return list
 }
