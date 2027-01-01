@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BOX_PRICE,
+  INITIAL_COINS,
   ITEM_BY_KEY,
+  SELL_RATIO,
   TIERS,
   WORK_REWARD,
   accountStats,
@@ -200,6 +202,10 @@ export default function App() {
     }
   }, [stopWork])
 
+  // 玩法攻略
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [guideTab, setGuideTab] = useState('rules')
+
   // 出售 / 重置
   const [confirm, setConfirm] = useState(null)
   const [selling, setSelling] = useState(false)
@@ -263,9 +269,21 @@ export default function App() {
           <h1>拆盲盒</h1>
           <span className="tag-pill">经营</span>
         </div>
-        <button type="button" className="reset-btn" onClick={() => openConfirm({ type: 'reset' })}>
-          重置
-        </button>
+        <div className="topbar-actions">
+          <button
+            type="button"
+            className="guide-btn"
+            onClick={() => {
+              setGuideTab('rules')
+              setGuideOpen(true)
+            }}
+          >
+            玩法攻略
+          </button>
+          <button type="button" className="reset-btn" onClick={() => openConfirm({ type: 'reset' })}>
+            重置
+          </button>
+        </div>
       </header>
 
       <main className="content">
@@ -553,6 +571,103 @@ export default function App() {
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {guideOpen && (
+        <div className="modal-backdrop">
+          <div className="modal guide-modal" role="dialog" aria-modal="true" aria-label="玩法攻略">
+            <div className="guide-head">
+              <h2>玩法攻略</h2>
+              <button
+                type="button"
+                className="modal-close"
+                aria-label="关闭攻略"
+                onClick={() => setGuideOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="guide-tabs" role="tablist" aria-label="攻略栏目">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={guideTab === 'rules'}
+                className={`guide-tab${guideTab === 'rules' ? ' active' : ''}`}
+                onClick={() => setGuideTab('rules')}
+              >
+                游戏规则
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={guideTab === 'items'}
+                className={`guide-tab${guideTab === 'items' ? ' active' : ''}`}
+                onClick={() => setGuideTab('items')}
+              >
+                物品图鉴
+              </button>
+            </div>
+
+            {guideTab === 'rules' ? (
+              <div className="guide-rules">
+                <ul>
+                  <li>
+                    <b>初始资金</b>：{formatCoins(INITIAL_COINS)} 币；每盒 {BOX_PRICE} 币，十连拆{' '}
+                    {BOX_PRICE * 10} 币（不打折、无保底）。
+                  </li>
+                  <li>
+                    <b>工作赚钱</b>：长按「长按工作」按钮，进度条蓄满即可获得{' '}
+                    {formatCoins(WORK_REWARD)} 币；松手会清空进度。
+                  </li>
+                  <li>
+                    <b>甜点盲盒</b>：共 5 档{' '}
+                    {TIERS.reduce((sum, tier) => sum + tier.items.length, 0)} 种甜点，档位概率为{' '}
+                    {TIERS.map((tier) => `${tier.name} ${tier.weight}%`).join('、')}。
+                  </li>
+                  <li>
+                    <b>背包出售</b>：拆出的物品自动进入背包，可按原价的{' '}
+                    {Math.round(SELL_RATIO * 100)}% 回收，支持单个、整组或一键出售。
+                  </li>
+                  <li>
+                    <b>总体盈亏</b>：总体盈亏 = 已出售收入 + 背包估值（按回收价计算）− 总花费，未出售的背包物品也会计入。
+                  </li>
+                  <li>
+                    <b>历史与重置</b>：历史记录最多保留最近 200 条拆盒结果；重置会恢复{' '}
+                    {formatCoins(INITIAL_COINS)} 币，并清空背包、历史和总花费。
+                  </li>
+                </ul>
+              </div>
+            ) : (
+              <div className="guide-items">
+                <p className="guide-tip">
+                  出售价按原价的 {Math.round(SELL_RATIO * 100)}% 四舍五入；同一档位内的物品等概率抽取。
+                </p>
+                {TIERS.map((tier) => (
+                  <section className="guide-tier" key={tier.id} data-tier={tier.id}>
+                    <header className="guide-tier-head">
+                      <TierBadge tier={tier.id} name={tier.name} />
+                      <span className="guide-prob">概率 {tier.weight}%</span>
+                      <span className="guide-count">{tier.items.length} 种</span>
+                    </header>
+                    <div className="guide-item-grid">
+                      {tier.items.map((item) => (
+                        <div className="guide-item" key={item.id}>
+                          <span className="guide-item-icon" aria-hidden="true">
+                            {item.icon}
+                          </span>
+                          <span className="guide-item-name">{item.name}</span>
+                          <span className="guide-item-price">
+                            原价 {formatCoins(item.price)} · 回收 {formatCoins(sellPrice(item))}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
