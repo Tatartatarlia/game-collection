@@ -230,15 +230,26 @@ export function upgradeSkill(account, skillId) {
 }
 
 export function quickUpgrade(account) {
-  const options = []
-  for (const skill of SKILLS) {
-    const check = canUpgrade(account, skill.id)
-    if (check.ok) options.push({ skill, cost: check.cost })
+  let current = account
+  let count = 0
+  let lastSkill = null
+  // 持续强化，直到剩余资源不够升级任意技能
+  for (let guard = 0; guard < 10000; guard++) {
+    const options = []
+    for (const skill of SKILLS) {
+      const check = canUpgrade(current, skill.id)
+      if (check.ok) options.push({ skill, cost: check.cost })
+    }
+    if (!options.length) break
+    options.sort((a, b) => a.cost.coins - b.cost.coins || a.skill.tier - b.skill.tier || a.skill.id.localeCompare(b.skill.id))
+    const result = upgradeSkill(current, options[0].skill.id)
+    if (!result.ok) break
+    current = result.account
+    lastSkill = options[0].skill
+    count += 1
   }
-  if (!options.length) return { ok: false, account }
-  options.sort((a, b) => a.cost.coins - b.cost.coins || a.skill.tier - b.skill.tier || a.skill.id.localeCompare(b.skill.id))
-  const result = upgradeSkill(account, options[0].skill.id)
-  return { ...result, skill: options[0].skill }
+  if (!count) return { ok: false, account }
+  return { ok: true, account: current, skill: lastSkill, count }
 }
 
 export function recordProgress(account, stageIndex, percent) {

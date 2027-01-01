@@ -98,6 +98,12 @@ const quick = quickUpgrade(quickAcc)
 assert.equal(quick.ok, true)
 assert.equal(quick.skill.id, 'b0t1')
 assert.equal(quickUpgrade({ ...fresh, coins: 0 }).ok, false)
+// 快捷强化会一直强化到剩余资源不够升级任意技能
+const richQuick = quickUpgrade({ ...fresh, coins: 500 })
+assert.equal(richQuick.ok, true)
+assert.ok(richQuick.count > 1)
+assert.ok(SKILLS.every((skill) => !canUpgrade(richQuick.account, skill.id).ok), '快捷强化后不应还有可升级技能')
+assert.ok(richQuick.account.coins < 500)
 
 // 关卡解锁：只有 100% 才解锁下一关
 let acc = fresh

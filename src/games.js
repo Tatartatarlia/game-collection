@@ -171,7 +171,7 @@ export const games = [
     id: 'absurd-sword',
     title: '长到离谱的剑',
     blurb: '火柴人自动向前，旋转巨剑砍穿路障，在六环技能树里把剑越练越长。进度会自动保存。',
-    tag: '动作',
+    tag: '肉鸽',
     accent: '#6f7cf0',
   },
 ]

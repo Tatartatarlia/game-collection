@@ -269,7 +269,7 @@ export default function App() {
     }
     commit(res.account)
     setSelected(res.skill.id)
-    showToast(`快捷强化：${res.skill.name} Lv.${res.account.skills[res.skill.id]}/${res.skill.max}`)
+    showToast(`快捷强化：共提升 ${res.count} 级 · ${res.skill.name} Lv.${res.account.skills[res.skill.id]}/${res.skill.max}`)
   }
 
   const doFindUpgradable = () => {
@@ -916,7 +916,11 @@ function PlayHud({ account, stage, hud, level, stats, onPause, onEnd }) {
           <span className="vital-icon">❤️</span>
           <div className="vital-bar stamina">
             <div className="vital-fill" style={{ width: `${staminaPct}%` }} />
-            <span className="vital-label">体力 {Math.ceil(stamina)}/{Math.round(staminaMax)}</span>
+            <span className="vital-label">
+              {hud?.exhaustIn > 0
+                ? `体力耗尽 · ${hud.exhaustIn.toFixed(1)} 秒后结算`
+                : `体力 ${Math.ceil(stamina)}/${Math.round(staminaMax)}`}
+            </span>
           </div>
         </div>
         <div className="vital">

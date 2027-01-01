@@ -12,6 +12,11 @@ const HORIZON_RATIO = 0.32
 const PLAYER_RATIO = 0.72
 const Z_AHEAD = CAM * 3.8
 const Z_BEHIND = CAM * 0.8
+const EXHAUST_GRACE = 5.5
+const LANE_COUNT = 4
+const LANE_SPACING = 104
+const LANE_START = 148
+const LANE_CHANCE = [0.78, 0.46, 0.32, 0.22]
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const rand = (a, b) => a + Math.random() * (b - a)
 const lerp = (a, b, t) => a + (b - a) * t
@@ -127,6 +132,8 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
   let bossDefeated = false
   let blockedNow = false
   let walkingNow = false
+  let exhaustTimer = 0
+  let inGrace = false
   const items = []
   const drops = []
   const particles = []
@@ -203,8 +210,8 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
     return toWorld(pointer.sx, pointer.sy)
   }
 
-  // 物品生成
-  function spawnItem(y, side, forcedShape) {
+  // 物品生成：每侧多列，离道路越远越需要更长的剑才能砍到
+  function spawnItem(y, side, forcedShape, column = 0) {
     const shapes = stage.shapes
     const shape = forcedShape || shapes[Math.floor(rand(0, shapes.length))]
     usedShapes[shape] = (usedShapes[shape] || 0) + 1
@@ -215,7 +222,8 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
     const hp = Math.round(stage.hp * difficulty * (boss ? 1.9 : 1) * rand(0.88, 1.12))
     items.push({
       id: nextId++,
-      x: side * rand(160, 212),
+      x: side * Math.max(126, LANE_START + column * LANE_SPACING + rand(-12, 12)),
+      column,
       y,
       r: radius,
       baseR: radius,
@@ -235,15 +243,14 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
   function spawnWave() {
     const aheadWorld = Z_AHEAD
     while (spawnCursor < player.distance + aheadWorld) {
-      const both = Math.random() < 0.42
-      if (both) {
-        spawnItem(spawnCursor, -1)
-        spawnItem(spawnCursor + rand(-16, 16), 1)
-        spawnCursor += rand(128, 172)
-      } else {
-        spawnItem(spawnCursor, Math.random() < 0.5 ? -1 : 1)
-        spawnCursor += rand(96, 136)
+      for (const side of [-1, 1]) {
+        for (let col = 0; col < LANE_COUNT; col++) {
+          const chance = LANE_CHANCE[col] ?? 0.2
+          if (Math.random() > chance) continue
+          spawnItem(spawnCursor + rand(-20, 20), side, undefined, col)
+        }
       }
+      spawnCursor += rand(118, 156)
     }
     // 清理身后远处物品
     for (let i = items.length - 1; i >= 0; i--) {
@@ -257,7 +264,7 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
 
   function spawnStalledItem() {
     const side = Math.random() < 0.5 ? -1 : 1
-    spawnItem(player.distance + rand(-40, 150), side)
+    spawnItem(player.distance + rand(-20, 110), side, undefined, 0)
   }
 
   // 掉落
@@ -451,7 +458,7 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
     player.hitPulse = Math.max(0, player.hitPulse - dt * 4)
 
     // 体力与移动：被精英拦住时体力照常消耗，且不会自动回复
-    const canMove = player.stamina > 0
+    const canMove = player.stamina > 0 && !inGrace
     player.exhausted = !canMove
     const speed = canMove ? stats.moveSpeed : 0
 
@@ -478,6 +485,11 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
     // 只要还有体力就照常消耗（包括被拦住时）；体力只通过砍伐回复
     if (canMove) {
       player.stamina = Math.max(0, player.stamina - stats.staminaDrain * dt)
+      if (player.stamina <= 0) {
+        inGrace = true
+        exhaustTimer = EXHAUST_GRACE
+        stalledSpawnTimer = 0
+      }
     }
 
     // 能量
@@ -493,13 +505,17 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
       if (rawProgress > progress) progress = rawProgress
     }
 
-    // 生成物品：体力耗尽时在前方刷新少量路障帮助恢复；被精英拦住时不再额外刷新
+    // 生成物品：体力耗尽后进入短暂收尾时间，刷新少量路障供最后砍伐拾取
     spawnWave()
-    if (player.exhausted && !blockedNow) {
+    if (inGrace) {
+      exhaustTimer -= dt
       stalledSpawnTimer -= dt
       if (stalledSpawnTimer <= 0) {
-        stalledSpawnTimer = 1.15
+        stalledSpawnTimer = 0.5
         spawnStalledItem()
+      }
+      if (exhaustTimer <= 0 && !ended) {
+        finishRun(false)
       }
     }
 
@@ -1540,19 +1556,19 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
       c.fillText(f.text, sp.x, sp.y)
       c.restore()
     }
-    // 体力耗尽提示
-    if (player.exhausted && !ended) {
+    // 体力耗尽收尾倒计时提示
+    if (inGrace && !ended) {
       const ps2 = playerScreen()
       c.save()
-      c.font = `700 ${Math.round(14 * clamp(scale, 0.85, 1.15))}px "Segoe UI", "Microsoft YaHei", sans-serif`
+      c.font = `800 ${Math.round(15 * clamp(scale, 0.85, 1.15))}px "Segoe UI", "Microsoft YaHei", sans-serif`
       c.textAlign = 'center'
-      const pulse = 0.65 + Math.sin(now * 0.006) * 0.25
-      c.fillStyle = `rgba(255,110,110,${pulse})`
-      c.fillText(
-        blockedNow ? '体力耗尽 · 点击右上角「结算」结束本局' : '体力耗尽 · 砍伐路障恢复体力',
-        ps2.x,
-        ps2.y + 44 * scale,
-      )
+      c.lineWidth = 4
+      c.strokeStyle = 'rgba(40, 20, 60, 0.85)'
+      const pulse = 0.75 + Math.sin(now * 0.008) * 0.25
+      const label = `体力耗尽 · ${Math.max(0, exhaustTimer).toFixed(1)} 秒后自动结算，快砍伐拾取！`
+      c.strokeText(label, ps2.x, ps2.y + 50 * scale)
+      c.fillStyle = `rgba(255,190,140,${pulse})`
+      c.fillText(label, ps2.x, ps2.y + 50 * scale)
       c.restore()
     }
     // 横扫提示（能量满但未解锁）
@@ -1852,6 +1868,7 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
       energy: player.energy,
       sweepUnlocked: stats.sweepUnlocked,
       exhausted: player.exhausted,
+      exhaustIn: inGrace && !ended ? Math.max(0, exhaustTimer) : 0,
       coinValue: stats.coinValue,
       dropsReady: stats.starDropLevel > 0 || stats.gemDropLevel > 0,
       coins: collected.coins,
