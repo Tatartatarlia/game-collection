@@ -1386,38 +1386,66 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
     c.restore()
   }
 
+  // 剑身 / 残影的透视投影：worldZ 为相对玩家的前后距离
+  function bladeScreen(worldX, worldZ) {
+    const ps = playerScreen()
+    const sc = scale
+    const hy = horizonY()
+    const handHeight = 28 * sc
+    // 限制镜头后方的极端拉伸，避免剑身糊满整个屏幕
+    const f = clamp(CAM / Math.max(CAM * 0.22, worldZ + CAM), 0.26, 2.2)
+    return {
+      x: width * 0.5 + worldX * sc * f,
+      y: hy + (ps.y - hy) * f - handHeight * f,
+      f,
+    }
+  }
+
   function drawSword(c, t) {
     const ps = playerScreen()
     const s = scale
-    const L = stats.swordLen * s
+    const L = stats.swordLen
     const a = player.swordAngle
-    // 玩家在屏幕上的位置（含 bob）
     const baseX = ps.x
     const baseY = ps.y - 28 * s
-    c.save()
-    c.translate(baseX, baseY)
-    // 旋转残影
+    const cosA = Math.cos(a)
+    const sinA = Math.sin(a)
+    const tip = bladeScreen(cosA * L, sinA * L)
+    const dx = tip.x - baseX
+    const dy = tip.y - baseY
+    const dist = Math.hypot(dx, dy)
+    const ux = dist > 0.001 ? dx / dist : 0
+    const uy = dist > 0.001 ? dy / dist : -1
+    const nx = -uy
+    const ny = ux
+    const angle = Math.atan2(dy, dx)
     const ready = stats.sweepUnlocked && player.energy >= 1
+
+    // 旋转残影（同样按透视投影）
+    c.save()
     for (let i = 0; i < trail.length; i++) {
       const tr = trail[i]
-      const p = toScreen(tr.x, tr.y)
+      const p = bladeScreen(tr.x, tr.y - player.distance)
       const alpha = (tr.life / 0.22) * 0.35
       c.strokeStyle = ready ? `rgba(120,225,255,${alpha})` : `rgba(225,235,255,${alpha})`
-      c.lineWidth = 6 * s * (tr.life / 0.22)
+      c.lineWidth = Math.max(1, 6 * s * (tr.life / 0.22) * clamp(p.f, 0.55, 1.4))
       c.beginPath()
-      c.moveTo(0, 0)
-      c.lineTo(p.x - baseX, p.y - baseY)
+      c.moveTo(baseX, baseY)
+      c.lineTo(p.x, p.y)
       c.stroke()
     }
-    c.rotate(-a)
-    // 剑柄
+    c.restore()
+
+    // 剑柄与护手（握持处，按玩家所在位置的比例绘制）
+    c.save()
+    c.translate(baseX, baseY)
+    c.rotate(angle)
     c.fillStyle = ready ? '#48b7d8' : '#8a5a36'
     roundRect(c, -22 * s, -6 * s, 34 * s, 12 * s, 5 * s)
     c.fill()
     c.fillStyle = ready ? '#bff2ff' : '#c99b6a'
     roundRect(c, -26 * s, -7 * s, 10 * s, 14 * s, 4 * s)
     c.fill()
-    // 护手
     c.fillStyle = ready ? '#2b8fb5' : '#d4a04a'
     roundRect(c, 10 * s, -17 * s, 12 * s, 34 * s, 5 * s)
     c.fill()
@@ -1425,10 +1453,22 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
     c.beginPath()
     c.arc(16 * s, 0, 5.5 * s, 0, TAU)
     c.fill()
-    // 剑身
-    const bladeStart = 22 * s
-    const bladeLen = Math.max(20, L - bladeStart)
-    const grad = c.createLinearGradient(0, -12 * s, 0, 12 * s)
+    c.restore()
+
+    // 剑身：从握持点延伸到透视投影后的剑尖，近大远小
+    const bladeStartDist = Math.min(dist, 22 * s)
+    const bx = baseX + ux * bladeStartDist
+    const by = baseY + uy * bladeStartDist
+    const halfW = Math.max(8, 13 - L / 220) * s
+    const widthScale = clamp(tip.f, 0.32, 1.9)
+    const wBase = Math.max(2, halfW * clamp((tip.f + 1) * 0.5, 0.55, 1.35))
+    const wPre = Math.max(1.6, halfW * widthScale * 0.82)
+    const taper = Math.min(dist * 0.16, 26 * s * widthScale)
+    const preX = tip.x - ux * taper
+    const preY = tip.y - uy * taper
+    const midX = (bx + tip.x) * 0.5
+    const midY = (by + tip.y) * 0.5
+    const grad = c.createLinearGradient(midX - nx * wBase, midY - ny * wBase, midX + nx * wBase, midY + ny * wBase)
     if (ready) {
       grad.addColorStop(0, '#ffffff')
       grad.addColorStop(0.35, '#9fe9ff')
@@ -1440,46 +1480,45 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
       grad.addColorStop(0.7, '#a8bbf0')
       grad.addColorStop(1, '#7d90cc')
     }
-    const halfW = Math.max(8, 13 - L / 220) * s
     c.fillStyle = grad
     c.beginPath()
-    c.moveTo(bladeStart, -halfW)
-    c.lineTo(bladeStart + bladeLen - 26 * s, -halfW * 0.85)
-    c.lineTo(bladeStart + bladeLen, 0)
-    c.lineTo(bladeStart + bladeLen - 26 * s, halfW * 0.85)
-    c.lineTo(bladeStart, halfW)
+    c.moveTo(bx + nx * wBase, by + ny * wBase)
+    c.lineTo(preX + nx * wPre, preY + ny * wPre)
+    c.lineTo(tip.x, tip.y)
+    c.lineTo(preX - nx * wPre, preY - ny * wPre)
+    c.lineTo(bx - nx * wBase, by - ny * wBase)
     c.closePath()
     c.fill()
     c.strokeStyle = ready ? 'rgba(230,250,255,0.95)' : 'rgba(250,252,255,0.95)'
-    c.lineWidth = 2.4 * s
+    c.lineWidth = Math.max(1.2, 2.4 * s * clamp(tip.f, 0.55, 1.25))
     c.stroke()
     // 中脊
     c.strokeStyle = ready ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.75)'
-    c.lineWidth = Math.max(1.4, 3 * s)
+    c.lineWidth = Math.max(1, 3 * s * clamp(tip.f, 0.55, 1.2))
     c.beginPath()
-    c.moveTo(bladeStart + 6 * s, 0)
-    c.lineTo(bladeStart + bladeLen - 30 * s, 0)
+    c.moveTo(bx + ux * 6 * s, by + uy * 6 * s)
+    c.lineTo(preX - ux * 4 * s, preY - uy * 4 * s)
     c.stroke()
     // 剑尖发光
     if (ready) {
-      const tipGrad = c.createRadialGradient(bladeStart + bladeLen, 0, 1, bladeStart + bladeLen, 0, 42 * s)
+      const glowR = 42 * s * clamp(tip.f, 0.5, 1.5)
+      const tipGrad = c.createRadialGradient(tip.x, tip.y, 1, tip.x, tip.y, glowR)
       tipGrad.addColorStop(0, 'rgba(190,245,255,0.9)')
       tipGrad.addColorStop(1, 'rgba(120,225,255,0)')
       c.fillStyle = tipGrad
       c.beginPath()
-      c.arc(bladeStart + bladeLen, 0, 42 * s, 0, TAU)
+      c.arc(tip.x, tip.y, glowR, 0, TAU)
       c.fill()
     }
-    c.restore()
 
-    // 玩家握剑的手臂（简单画在剑柄根部）
+    // 玩家握剑的手臂
     c.save()
     c.strokeStyle = '#2c2748'
     c.lineWidth = 5 * s
     c.lineCap = 'round'
     c.beginPath()
     c.moveTo(ps.x, ps.y - 62 * s)
-    c.lineTo(baseX + Math.cos(a) * 8 * s, baseY + Math.sin(a) * 8 * s)
+    c.lineTo(baseX + ux * 8 * s, baseY + uy * 8 * s)
     c.stroke()
     c.restore()
     void t
