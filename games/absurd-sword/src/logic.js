@@ -2,14 +2,14 @@ export const SAVE_KEY = 'absurd-sword-save-v1'
 
 export const STAGES = [
   { id: 'farm', name: '农场', boss: '大稻草人', icon: '🌾', shapes: ['hay', 'round'], hp: 10, target: 100, accent: '#f0b83a' },
-  { id: 'orchard', name: '果园', boss: '老树', icon: '🍎', shapes: ['round', 'round', 'bush'], hp: 14, target: 145, accent: '#e85a6a' },
-  { id: 'forest', name: '树林', boss: '巨松', icon: '🌲', shapes: ['pine', 'round'], hp: 18, target: 195, accent: '#3f9d74' },
-  { id: 'market', name: '集市', boss: '风车', icon: '🏪', shapes: ['crate', 'pine', 'round'], hp: 22, target: 250, accent: '#d78a45' },
-  { id: 'village', name: '村庄', boss: '教堂', icon: '🏘️', shapes: ['house', 'round'], hp: 26, target: 310, accent: '#8e7cf0' },
-  { id: 'camp', name: '木寨', boss: '瞭望塔', icon: '🗼', shapes: ['tower', 'pine'], hp: 30, target: 370, accent: '#b97a4c' },
-  { id: 'town', name: '城镇', boss: '大教堂', icon: '⛪', shapes: ['house', 'tower'], hp: 34, target: 440, accent: '#6a8ff0' },
-  { id: 'castle', name: '城堡', boss: '城门楼', icon: '🏰', shapes: ['gate', 'pine'], hp: 38, target: 510, accent: '#8e93b8' },
-  { id: 'endless', name: '无限', boss: '无尽首领', icon: '⭐', shapes: ['star', 'round'], hp: 44, target: 660, accent: '#f4c53b' },
+  { id: 'orchard', name: '果园', boss: '老树', icon: '🍎', shapes: ['round', 'round', 'bush'], hp: 16, target: 145, accent: '#e85a6a' },
+  { id: 'forest', name: '树林', boss: '巨松', icon: '🌲', shapes: ['pine', 'round'], hp: 25, target: 195, accent: '#3f9d74' },
+  { id: 'market', name: '集市', boss: '风车', icon: '🏪', shapes: ['crate', 'pine', 'round'], hp: 36, target: 250, accent: '#d78a45' },
+  { id: 'village', name: '村庄', boss: '教堂', icon: '🏘️', shapes: ['house', 'round'], hp: 50, target: 310, accent: '#8e7cf0' },
+  { id: 'camp', name: '木寨', boss: '瞭望塔', icon: '🗼', shapes: ['tower', 'pine'], hp: 68, target: 370, accent: '#b97a4c' },
+  { id: 'town', name: '城镇', boss: '大教堂', icon: '⛪', shapes: ['house', 'tower'], hp: 90, target: 440, accent: '#6a8ff0' },
+  { id: 'castle', name: '城堡', boss: '城门楼', icon: '🏰', shapes: ['gate', 'pine'], hp: 118, target: 510, accent: '#8e93b8' },
+  { id: 'endless', name: '无限', boss: '无尽首领', icon: '⭐', shapes: ['star', 'round'], hp: 152, target: 660, accent: '#f4c53b' },
 ]
 
 export const BRANCHES = [

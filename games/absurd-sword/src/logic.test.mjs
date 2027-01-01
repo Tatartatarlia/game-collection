@@ -41,6 +41,13 @@ assert.equal(stageStatusText(fresh, 1), '还没解锁')
 assert.equal(stageStatusText(fresh, 8), '还没解锁')
 assert.equal(isNewStagePending(fresh), true)
 
+// 关卡怪物血量逐关增幅明显（果园相比农场至少 +50%）
+assert.equal(STAGES[0].hp, 10)
+assert.ok(STAGES[1].hp / STAGES[0].hp > 1.5, '果园怪物血量增幅应大于 50%')
+for (let i = 2; i < STAGES.length; i++) {
+  assert.ok(STAGES[i].hp > STAGES[i - 1].hp * 1.25, `第 ${i + 1} 关血量增幅应足够明显`)
+}
+
 // 技能树有 6 条分支 × 6 层 = 36 个节点
 assert.equal(SKILLS.length, 36)
 assert.equal(new Set(SKILLS.map((s) => `${s.branch}-${s.tier}`)).size, 36)
