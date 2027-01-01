@@ -28,6 +28,7 @@
 - 打包礼物
 - 物品碰碰碰
 - 拼了个豆
+- 长到离谱的剑
 
 漂流瓶的角色回复依赖本地开发服务器上的转发接口。发布到 GitHub Pages 后，页面和本地存档仍可打开，但无法完成需要接口的回复。
 
@@ -40,7 +41,7 @@ npm run build:games
 npm run dev
 ```
 
-汉诺塔、甘露调饮、与达达利亚一起喝饮料、冰晶消除、小黄鸡乐园、嵴锋龙试炼、解压切一刀与合辑共用同一套 React / Vite 依赖。`npm run link:games` 会把这七款的 `node_modules` 联到合辑根目录；`npm run build:games` 也会自动完成这一步。
+汉诺塔、甘露调饮、与达达利亚一起喝饮料、冰晶消除、小黄鸡乐园、嵴锋龙试炼、解压切一刀、长到离谱的剑与合辑共用同一套 React / Vite 依赖。`npm run link:games` 会把这八款的 `node_modules` 联到合辑根目录；`npm run build:games` 也会自动完成这一步。
 
 开发时先构建各游戏，主页才能打开对应页面。
 

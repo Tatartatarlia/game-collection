@@ -27,6 +27,7 @@ const viteGames = [
   'chick-park',
   'ridge-dragon',
   'slice-knife',
+  'absurd-sword',
 ]
 
 const backButton = `
@@ -52,7 +53,7 @@ function rewriteRootUrls(html) {
 function prepareHtml(file) {
   let html = fs.readFileSync(file, 'utf8')
   html = rewriteRootUrls(html)
-  const ownBackButton = file.includes(`${path.sep}ice-crystal${path.sep}`) || file.includes(`${path.sep}chick-park${path.sep}`) || file.includes(`${path.sep}ridge-dragon${path.sep}`) || file.includes(`${path.sep}slice-knife${path.sep}`)
+  const ownBackButton = file.includes(`${path.sep}ice-crystal${path.sep}`) || file.includes(`${path.sep}chick-park${path.sep}`) || file.includes(`${path.sep}ridge-dragon${path.sep}`) || file.includes(`${path.sep}slice-knife${path.sep}`) || file.includes(`${path.sep}absurd-sword${path.sep}`)
   if (!html.includes('data-collection-back') && !ownBackButton) {
     html = html.replace(/<\/body>/i, `${backButton}</body>`)
   }
