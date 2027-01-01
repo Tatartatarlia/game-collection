@@ -270,11 +270,12 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
   // 掉落
   function spawnDrop(kind, x, y, value, fromBoss) {
     const n = kind === 'coin' ? (fromBoss ? 5 : 2) : 1
+    const spread = fromBoss ? 34 : 12
     for (let i = 0; i < n; i++) {
       drops.push({
         kind,
-        x: x * 0.7 + rand(-12, 12),
-        y: y + rand(-14, 14),
+        x: x * 0.7 + rand(-spread, spread),
+        y: y + rand(-spread, spread),
         vx: rand(-70, 70),
         vy: rand(-70, 70) + 20,
         bob: rand(0, TAU),
@@ -338,8 +339,9 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
       if (isBlocker) {
         addFloater(isBoss ? '首领击破！' : '精英击破！', item.x, item.y + item.r + 34, isBoss ? '#ffe066' : '#ffd0d6')
       }
-      const coinCount = isBoss ? 6 : item.boss ? 3 : 1
-      for (let i = 0; i < coinCount; i++) spawnDrop('coin', item.x, item.y, stats.coinValue, item.boss)
+      // 精英与关底 BOSS 被击败时爆出大量金币
+      const coinCount = isBoss ? 18 : isBlocker ? 9 : item.boss ? 3 : 1
+      for (let i = 0; i < coinCount; i++) spawnDrop('coin', item.x, item.y, stats.coinValue, isBlocker || item.boss)
       const bonusChance = isBoss ? 1 : isBlocker ? 0.45 : 0
       if (stats.starDropLevel > 0 && (Math.random() < stats.starChance || Math.random() < bonusChance * 0.5)) {
         spawnDrop('star', item.x, item.y, stats.starValue, false)
