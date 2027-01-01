@@ -21,7 +21,8 @@ export const BRANCHES = [
   { name: '守护', color: '#2fb8ad', icon: '🛡️' },
 ]
 
-const COIN_BASE = [10, 18, 30, 48, 75, 110]
+const COIN_BASE = [30, 55, 100, 170, 290, 480]
+const COIN_GROWTH = 1.7
 
 function makeSkill(branch, tier, name, icon, max, per, effectText) {
   return {
@@ -182,9 +183,9 @@ export function saveAccount(account, storage) {
 
 export function skillCost(skill, level) {
   const lv = Math.max(0, level)
-  const coins = Math.round(COIN_BASE[skill.tier - 1] * Math.pow(1.55, lv))
-  const stars = skill.tier >= 4 ? Math.ceil((skill.tier - 3) * (1 + lv * 0.5)) : 0
-  const gems = skill.tier >= 5 ? skill.tier - 4 + Math.floor(lv / 2) : 0
+  const coins = Math.round(COIN_BASE[skill.tier - 1] * Math.pow(COIN_GROWTH, lv))
+  const stars = skill.tier >= 4 ? Math.ceil((skill.tier - 3) * (1 + lv * 0.75)) : 0
+  const gems = skill.tier >= 5 ? skill.tier - 4 + Math.floor(lv / 2) + (lv >= 3 ? 1 : 0) : 0
   return { coins, stars, gems }
 }
 
@@ -426,7 +427,7 @@ export const BOSS_STOP_GAP = 135
 
 export function stageBlockers(stage) {
   const bossDist = stage.target * 26
-  const baseHp = stage.hp * 26
+  const baseHp = stage.hp * 32
   const list = ELITE_FRACTIONS.map((fraction, index) => ({
     kind: 'elite',
     index,
@@ -434,7 +435,7 @@ export function stageBlockers(stage) {
     hp: Math.round(baseHp * (1 + index * 0.14)),
     maxHp: Math.round(baseHp * (1 + index * 0.14)),
   }))
-  const bossHp = Math.round(stage.hp * 52)
+  const bossHp = Math.round(stage.hp * 68)
   list.push({ kind: 'boss', index: 4, y: bossDist, hp: bossHp, maxHp: bossHp })
   return list
 }
