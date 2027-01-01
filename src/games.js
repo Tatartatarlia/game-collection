@@ -174,4 +174,11 @@ export const games = [
     tag: '肉鸽',
     accent: '#6f7cf0',
   },
+  {
+    id: 'blind-box',
+    title: '拆盲盒',
+    blurb: '百元甜点盲盒，单拆或十连，长按工作赚金币，背包折价回收，看看总体是亏是赚。进度会自动保存。',
+    tag: '经营',
+    accent: '#e86a92',
+  },
 ]
