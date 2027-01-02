@@ -21,8 +21,12 @@ export const BRANCHES = [
   { name: '守护', color: '#2fb8ad', icon: '🛡️' },
 ]
 
-const COIN_BASE = [30, 55, 100, 170, 290, 480]
+// 两侧物品改为循环刷新后资源产出明显提高（前期约 8 倍、后期约 4 倍），
+// 技能消耗按新产出重新平衡：低层技能按前期产出上调，高层技能按后期产出上调，成长节奏接近原来
+const COIN_BASE = [240, 385, 600, 850, 1305, 1920]
 const COIN_GROWTH = 1.7
+const STAR_COST_SCALE = 7
+const GEM_COST_SCALE = 7
 
 function makeSkill(branch, tier, name, icon, max, per, effectText) {
   return {
@@ -184,8 +188,8 @@ export function saveAccount(account, storage) {
 export function skillCost(skill, level) {
   const lv = Math.max(0, level)
   const coins = Math.round(COIN_BASE[skill.tier - 1] * Math.pow(COIN_GROWTH, lv))
-  const stars = skill.tier >= 4 ? Math.ceil((skill.tier - 3) * (1 + lv * 0.75)) : 0
-  const gems = skill.tier >= 5 ? skill.tier - 4 + Math.floor(lv / 2) + (lv >= 3 ? 1 : 0) : 0
+  const stars = skill.tier >= 4 ? Math.ceil((skill.tier - 3) * (1 + lv * 0.75) * STAR_COST_SCALE) : 0
+  const gems = skill.tier >= 5 ? Math.ceil((skill.tier - 4 + Math.floor(lv / 2) + (lv >= 3 ? 1 : 0)) * GEM_COST_SCALE) : 0
   return { coins, stars, gems }
 }
 

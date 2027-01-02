@@ -971,8 +971,8 @@ function PlayHud({ account, stage, hud, level, stats, onPause, onEnd }) {
           {engaged && engaged.blocked && (
             <div className="sp-engage blocking">
               {engaged.kind === 'boss'
-                ? `${engaged.name} 拦住了去路！击败首领才能通关`
-                : `${engaged.name} 拦住了去路！击败精英才能继续前进`}
+                ? `${engaged.name} 拦住了去路！击败首领才能通关 · 砍伐不再回复体力`
+                : `${engaged.name} 拦住了去路！击败精英才能继续前进 · 砍伐不再回复体力`}
               <span className="sp-engage-bar">
                 <span style={{ width: `${Math.round(engaged.ratio * 100)}%` }} />
               </span>
@@ -1027,7 +1027,7 @@ function HelpModal({ onClose }) {
     { n: 1, icon: '🚶', text: '角色自动前进，体力值随时间减少；砍伐回复体力并掉落金币。' },
     { n: 2, icon: '🖱️', text: '大剑自动旋转，移动鼠标吸附并拾取金币、星星与宝石。' },
     { n: 3, icon: '🌀', text: '学会「巨剑横扫」后，能量蓄满按右键或空格释放范围斩击。' },
-    { n: 4, icon: '🏁', text: '每关有 4 个精英拦住去路，击败它们才能前进；再打败关底首领即可通关并解锁下一关。' },
+    { n: 4, icon: '🏁', text: '每关有 4 个精英拦住去路，击败它们才能前进；被拦住时两侧仍会刷新物品，但砍伐不再回复体力。再打败关底首领即可通关并解锁下一关。' },
   ]
   return (
     <Modal title="玩法" onClose={onClose}>

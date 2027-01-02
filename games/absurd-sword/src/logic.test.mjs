@@ -61,6 +61,13 @@ let check = canUpgrade(poor, 'b1t2')
 assert.equal(check.ok, false)
 assert.match(check.reason, /巨剑横扫|前置|先学会/)
 
+// 循环刷新两侧物品后，技能消耗已随资源产出上调
+assert.equal(skillCost(SKILL_MAP.b0t1, 0).coins, 240)
+assert.equal(skillCost(SKILL_MAP.b0t1, 1).coins, 408)
+assert.equal(skillCost(SKILL_MAP.b0t6, 0).coins, 1920)
+assert.equal(skillCost(SKILL_MAP.b0t4, 0).stars, 7)
+assert.equal(skillCost(SKILL_MAP.b0t5, 0).gems, 7)
+
 // 正常升级扣资源
 const cost1 = skillCost(SKILL_MAP.b0t1, 0)
 const rich = { ...fresh, coins: 1000, stars: 10, gems: 10 }

@@ -16,7 +16,8 @@ const EXHAUST_GRACE = 5.5
 const LANE_COUNT = 4
 const LANE_SPACING = 104
 const LANE_START = 148
-const LANE_CHANCE = [0.78, 0.46, 0.32, 0.22]
+const SLOT_SPACING = 138
+const SLOTS_PER_LANE = 8
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const rand = (a, b) => a + Math.random() * (b - a)
 const lerp = (a, b, t) => a + (b - a) * t
@@ -126,8 +127,6 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
   let flash = 0
   let sweep = null
   let sweepCooldown = 0
-  let spawnCursor = 220
-  let stalledSpawnTimer = 0
   let nextId = 1
   let bossDefeated = false
   let blockedNow = false
@@ -210,10 +209,10 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
     return toWorld(pointer.sx, pointer.sy)
   }
 
-  // 物品生成：每侧多列，离道路越远越需要更长的剑才能砍到
-  function spawnItem(y, side, forcedShape, column = 0) {
+  // 物品生成：每侧 4 列、每列 8 个循环槽位，离道路越远越需要更长的剑才能砍到
+  function makeItem(y, side, column) {
     const shapes = stage.shapes
-    const shape = forcedShape || shapes[Math.floor(rand(0, shapes.length))]
+    const shape = shapes[Math.floor(rand(0, shapes.length))]
     usedShapes[shape] = (usedShapes[shape] || 0) + 1
     const sizeRoll = rand(0.86, 1.16)
     const boss = usedShapes[shape] % 5 === 0
@@ -221,14 +220,14 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
     // progress 为 0~100 的百分比，这里按 0~1 计算成长，避免两侧物品血量失控
     const difficulty = 1 + (progress / 100) * 0.45
     const hp = Math.round(stage.hp * difficulty * (boss ? 1.9 : 1) * rand(0.88, 1.12))
-    items.push({
+    return {
       id: nextId++,
       x: side * Math.max(126, LANE_START + column * LANE_SPACING + rand(-12, 12)),
       column,
+      side,
       y,
       r: radius,
       baseR: radius,
-      side,
       shape,
       seed: Math.random() * 1000,
       hp,
@@ -238,34 +237,100 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
       wobble: rand(0, TAU),
       dead: false,
       boss,
-    })
+    }
   }
 
-  function spawnWave() {
-    const aheadWorld = Z_AHEAD
-    while (spawnCursor < player.distance + aheadWorld) {
-      for (const side of [-1, 1]) {
-        for (let col = 0; col < LANE_COUNT; col++) {
-          const chance = LANE_CHANCE[col] ?? 0.2
-          if (Math.random() > chance) continue
-          spawnItem(spawnCursor + rand(-20, 20), side, undefined, col)
+  // 开局铺满两侧车道
+  function initLaneItems() {
+    for (const side of [-1, 1]) {
+      for (let col = 0; col < LANE_COUNT; col++) {
+        const phase = 4 + ((col * 31 + (side > 0 ? 17 : 0)) % 96)
+        const start = player.distance - Z_BEHIND + phase
+        for (let i = 0; i < SLOTS_PER_LANE; i++) {
+          items.push(makeItem(start + i * SLOT_SPACING, side, col))
         }
       }
-      spawnCursor += rand(118, 156)
-    }
-    // 清理身后远处物品
-    for (let i = items.length - 1; i >= 0; i--) {
-      if (items[i].dead) {
-        items.splice(i, 1)
-        continue
-      }
-      if (items[i].y < player.distance - Z_BEHIND) items.splice(i, 1)
     }
   }
 
-  function spawnStalledItem() {
-    const side = Math.random() < 0.5 ? -1 : 1
-    spawnItem(player.distance + rand(-20, 110), side, undefined, 0)
+  // 当前车道在视野窗口内的空槽，按离玩家由近到远排序
+  function laneVacantYs(item) {
+    const phase = 4 + ((item.column * 31 + (item.side > 0 ? 17 : 0)) % 96)
+    const base = player.distance - Z_BEHIND + phase
+    const first = Math.max(0, Math.ceil((player.distance - Z_BEHIND - base) / SLOT_SPACING))
+    const last = Math.floor((player.distance + Z_AHEAD - base) / SLOT_SPACING)
+    const vacant = []
+    for (let i = first; i <= last; i++) {
+      const y = base + i * SLOT_SPACING
+      const clash = items.some(
+        (other) =>
+          other !== item &&
+          !other.dead &&
+          other.side === item.side &&
+          other.column === item.column &&
+          Math.abs(other.y - y) < SLOT_SPACING * 0.72,
+      )
+      if (!clash) vacant.push(y)
+    }
+    return vacant.sort((a, b) => Math.abs(a - player.distance) - Math.abs(b - player.distance))
+  }
+
+  function itemReachable(it) {
+    return Math.hypot(it.x, it.y - player.distance) <= stats.swordLen + it.r + 15
+  }
+
+  // 被砍掉或落到身后的物品回到车道空槽：
+  // 正常前进时补到前方；被拦住 / 停下时补到离玩家最近的空槽，保证身边始终有物品可砍
+  function recycleItem(item) {
+    const vacant = walkingNow ? [] : laneVacantYs(item)
+    let y = vacant.length ? vacant[0] : null
+    if (y == null) {
+      y = player.distance + Z_AHEAD - rand(0, 70)
+      for (let guard = 0; guard < 24; guard++) {
+        const clash = items.some(
+          (other) =>
+            other !== item &&
+            !other.dead &&
+            other.side === item.side &&
+            other.column === item.column &&
+            Math.abs(other.y - y) < SLOT_SPACING * 0.72,
+        )
+        if (!clash) break
+        y += SLOT_SPACING * 0.72
+      }
+    }
+    Object.assign(item, makeItem(y, item.side, item.column))
+  }
+
+  // 停下（被拦住 / 体力耗尽收尾）时，保证可及车道里玩家身边至少有一件可砍物品
+  function ensureNearbyItems() {
+    if (walkingNow) return
+    const reachLimit = stats.swordLen + 50
+    for (const side of [-1, 1]) {
+      for (let col = 0; col < LANE_COUNT; col++) {
+        const minX = Math.max(126, LANE_START + col * LANE_SPACING - 12)
+        if (minX > reachLimit) continue
+        const lane = items.filter((it) => !it.dead && it.side === side && it.column === col)
+        if (!lane.length || lane.some(itemReachable)) continue
+        // 把该车道离玩家最远的一件挪回身边的空槽
+        const far = lane.reduce((a, b) =>
+          Math.abs(a.y - player.distance) >= Math.abs(b.y - player.distance) ? a : b,
+        )
+        for (const y of laneVacantYs(far)) {
+          const next = makeItem(y, side, col)
+          if (!itemReachable(next)) continue
+          Object.assign(far, next)
+          break
+        }
+      }
+    }
+  }
+
+  function recycleLaneItems() {
+    for (const item of items) {
+      if (item.dead || item.y < player.distance - Z_BEHIND) recycleItem(item)
+    }
+    ensureNearbyItems()
   }
 
   // 掉落
@@ -334,7 +399,10 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
       totalKills += 1
       const xp = (isBoss ? 40 : isBlocker ? 16 : 4) * stats.xpMult
       xpGained += xp
-      player.stamina = Math.min(stats.staminaMax, player.stamina + stats.staminaPerChop)
+      // 被精英 / 首领拦住时砍伐不再回复体力
+      if (!blockedNow) {
+        player.stamina = Math.min(stats.staminaMax, player.stamina + stats.staminaPerChop)
+      }
       floaters.push({ text: `+${Math.round(xp)} 经验`, x: item.x, y: item.y + item.r + 14, life: 0.7, max: 0.7, color: '#b7ffb0' })
       addParticles(item.x, item.y, isBoss ? '#ffd75e' : stage.accent, isBoss ? 34 : item.boss ? 22 : 12, 240, 0.65, 4)
       if (isBlocker) {
@@ -491,7 +559,6 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
       if (player.stamina <= 0) {
         inGrace = true
         exhaustTimer = EXHAUST_GRACE
-        stalledSpawnTimer = 0
       }
     }
 
@@ -508,15 +575,10 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
       if (rawProgress > progress) progress = rawProgress
     }
 
-    // 生成物品：体力耗尽后进入短暂收尾时间，刷新少量路障供最后砍伐拾取
-    spawnWave()
+    // 循环刷新两侧物品；体力耗尽后仍会继续刷新，倒计时结束自动结算
+    recycleLaneItems()
     if (inGrace) {
       exhaustTimer -= dt
-      stalledSpawnTimer -= dt
-      if (stalledSpawnTimer <= 0) {
-        stalledSpawnTimer = 0.5
-        spawnStalledItem()
-      }
       if (exhaustTimer <= 0 && !ended) {
         finishRun(false)
       }
@@ -565,7 +627,7 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
         }
       }
     }
-    if (hitSomething) player.stamina = Math.min(stats.staminaMax, player.stamina + 0.15)
+    if (hitSomething && !blockedNow) player.stamina = Math.min(stats.staminaMax, player.stamina + 0.15)
     if (bossDefeated && !ended) finishRun(true)
 
     // 掉落物物理与拾取
@@ -1935,6 +1997,7 @@ export function createGame({ canvas, account, stageIndex, onHud, onEnd, getSfxEn
     raf = requestAnimationFrame(frame)
   }
 
+  initLaneItems()
   // 开场时把指针放到角色前方一点
   setPointerCenter()
   emitHud(true)
