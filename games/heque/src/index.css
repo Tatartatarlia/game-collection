@@ -541,7 +541,7 @@ button {
   top: calc(env(safe-area-inset-top) + 58px);
   left: 50%;
   transform: translateX(-50%);
-  z-index: 80;
+  z-index: 950;
   pointer-events: none;
 }
 
@@ -592,7 +592,7 @@ button {
 .fly-layer {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: 900;
   pointer-events: none;
 }
 
@@ -635,7 +635,7 @@ button {
   left: 50%;
   bottom: calc(108px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  z-index: 90;
+  z-index: 950;
   max-width: 86vw;
   padding: 8px 16px;
   border-radius: 999px;
@@ -666,7 +666,8 @@ button {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  /* 牌桌麻将的 z-index 最高到 400 以上，弹窗必须盖在牌堆之上 */
+  z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
