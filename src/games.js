@@ -188,4 +188,11 @@ export const games = [
     tag: '消除',
     accent: '#b84a32',
   },
+  {
+    id: 'glaze-flow',
+    title: '釉色流转',
+    blurb: '选择颜色点击色块，让相连的同色区域一起变色，在步数用尽前把整块棋盘调成目标颜色。进度会自动保存。',
+    tag: '解谜',
+    accent: '#b37a3f',
+  },
 ]

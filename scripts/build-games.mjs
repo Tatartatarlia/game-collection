@@ -30,6 +30,7 @@ const viteGames = [
   'absurd-sword',
   'blind-box',
   'heque',
+  'glaze-flow',
 ]
 
 const backButton = `
@@ -55,7 +56,7 @@ function rewriteRootUrls(html) {
 function prepareHtml(file) {
   let html = fs.readFileSync(file, 'utf8')
   html = rewriteRootUrls(html)
-  const ownBackButton = file.includes(`${path.sep}ice-crystal${path.sep}`) || file.includes(`${path.sep}chick-park${path.sep}`) || file.includes(`${path.sep}ridge-dragon${path.sep}`) || file.includes(`${path.sep}slice-knife${path.sep}`) || file.includes(`${path.sep}absurd-sword${path.sep}`) || file.includes(`${path.sep}blind-box${path.sep}`) || file.includes(`${path.sep}heque${path.sep}`)
+  const ownBackButton = file.includes(`${path.sep}ice-crystal${path.sep}`) || file.includes(`${path.sep}chick-park${path.sep}`) || file.includes(`${path.sep}ridge-dragon${path.sep}`) || file.includes(`${path.sep}slice-knife${path.sep}`) || file.includes(`${path.sep}absurd-sword${path.sep}`) || file.includes(`${path.sep}blind-box${path.sep}`) || file.includes(`${path.sep}heque${path.sep}`) || file.includes(`${path.sep}glaze-flow${path.sep}`)
   if (!html.includes('data-collection-back') && !ownBackButton) {
     html = html.replace(/<\/body>/i, `${backButton}</body>`)
   }

@@ -16,6 +16,7 @@ export const sharedDepGames = [
   'absurd-sword',
   'blind-box',
   'heque',
+  'glaze-flow',
 ]
 
 function isLink(target) {
