@@ -242,24 +242,9 @@ button {
   padding: 2px 0 4px;
 }
 
-.level-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 10px;
-}
-
-.level-name {
-  font-family: 'STKaiti', 'KaiTi', 'Songti SC', 'SimSun', serif;
-  font-size: 21px;
-  font-weight: 900;
-  letter-spacing: 2px;
-  color: #4c3323;
-}
-
 .target-line {
-  margin: 3px 0 0;
-  font-size: 13.5px;
+  margin: 0;
+  font-size: 14px;
   font-weight: 600;
   color: #5b4430;
 }
@@ -741,10 +726,6 @@ button {
 @media (max-height: 700px) {
   .topbar {
     padding-top: calc(4px + env(safe-area-inset-top));
-  }
-
-  .level-name {
-    font-size: 18px;
   }
 
   .game-head {

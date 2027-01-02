@@ -346,11 +346,6 @@ export default function App() {
           </header>
 
           <section className="game-head">
-            <div className="level-row">
-              <span className="level-name" data-level={game.level}>
-                第 {game.level} 关
-              </span>
-            </div>
             <p className="target-line">
               将所有颜色调配成【
               <strong style={{ color: target.dark }} data-target={game.target}>
