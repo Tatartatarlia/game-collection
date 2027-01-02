@@ -3,6 +3,7 @@ import TileFace from './TileFace.jsx'
 import {
   DISCARD_LIMIT,
   HAND_LIMIT,
+  KIND_MAP,
   LAYOUT_BOUNDS,
   SAVE_KEY,
   TILE_H,
@@ -49,6 +50,15 @@ function saveGame(state) {
 
 function makeNewGame() {
   return createNewGame({ count: pickRoundCount() })
+}
+
+// 配对提示里展示的三张牌；顺牌按数字从小到大排列
+function meldBannerKinds(match) {
+  const kinds = (match.tiles || []).map((t) => t.kind)
+  if (match.type === 'sequence') {
+    return kinds.slice().sort((a, b) => (KIND_MAP[a]?.rank || 0) - (KIND_MAP[b]?.rank || 0))
+  }
+  return kinds
 }
 
 function BoardTile({ tile, lit, onClick }) {
@@ -179,7 +189,7 @@ export default function App() {
       return
     }
     bannerBusy.current = true
-    setBanner({ type: next, key: ++fxSeq })
+    setBanner({ type: next.type, kinds: next.kinds, key: ++fxSeq })
     bannerTimer.current = window.setTimeout(() => {
       bannerBusy.current = false
       pumpBanner()
@@ -189,7 +199,9 @@ export default function App() {
   const showMelds = useCallback(
     (matches) => {
       if (!matches || !matches.length) return
-      for (const match of matches) bannerQueue.current.push(match.type)
+      for (const match of matches) {
+        bannerQueue.current.push({ type: match.type, kinds: meldBannerKinds(match) })
+      }
       pumpBanner()
     },
     [pumpBanner],
@@ -640,9 +652,20 @@ export default function App() {
 
       {banner && (
         <div className="meld-banner" key={banner.key} role="status" aria-live="polite">
-          <span className={`meld-word ${banner.type}`}>
-            {banner.type === 'sequence' ? '顺牌' : '刻牌'}
-          </span>
+          <div className={`meld-pill ${banner.type}`}>
+            <span className={`meld-word ${banner.type}`}>
+              {banner.type === 'sequence' ? '顺牌' : '刻牌'}
+            </span>
+            {banner.kinds && banner.kinds.length > 0 && (
+              <span className="meld-tiles" aria-hidden="true">
+                {banner.kinds.map((kind, index) => (
+                  <span className="meld-tile" key={index}>
+                    <TileFace kind={kind} />
+                  </span>
+                ))}
+              </span>
+            )}
+          </div>
         </div>
       )}
 

@@ -497,26 +497,53 @@ button {
   pointer-events: none;
 }
 
-.meld-word {
-  display: inline-block;
-  padding: 8px 28px;
+.meld-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px 7px 20px;
   border-radius: 999px;
   border: 2px solid #ffd989;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  animation: meldBanner 0.76s ease both;
+}
+
+.meld-pill.sequence {
+  background: linear-gradient(180deg, #c53a2c, #8e2118);
+}
+
+.meld-pill.triplet {
+  background: linear-gradient(180deg, #b0761e, #7d4d0d);
+}
+
+.meld-word {
+  display: inline-block;
   color: #fff6df;
   font-size: 24px;
   font-weight: 900;
   letter-spacing: 4px;
   text-indent: 4px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
-  animation: meldBanner 0.76s ease both;
+  white-space: nowrap;
 }
 
-.meld-word.sequence {
-  background: linear-gradient(180deg, #c53a2c, #8e2118);
+.meld-tiles {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 
-.meld-word.triplet {
-  background: linear-gradient(180deg, #b0761e, #7d4d0d);
+.meld-tile {
+  flex: none;
+  width: 32px;
+  aspect-ratio: 1 / 1.32;
+  border-radius: 6px;
+  border: 1px solid #c8b48b;
+  background: linear-gradient(160deg, #fffdf4 0%, #f6ecd7 62%, #e4d3b2 100%);
+  box-shadow:
+    0 2px 0 #b79f74,
+    0 3px 6px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  overflow: hidden;
 }
 
 @keyframes meldBanner {
