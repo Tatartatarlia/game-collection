@@ -214,9 +214,10 @@ export default function App() {
       if (!items.length) return
       const withKeys = items.map((item) => ({ ...item, key: ++fxSeq }))
       setFlying((prev) => [...prev, ...withKeys])
+      const duration = items.some((item) => item.mode === 'melt') ? MELT_MS : FLY_MS
       later(() => {
         setFlying((prev) => prev.filter((f) => !withKeys.some((n) => n.key === f.key)))
-      }, Math.max(FLY_MS, MELT_MS) + 80)
+      }, duration + 80)
     },
     [later],
   )
@@ -229,15 +230,28 @@ export default function App() {
   }
 
   const flyToHand = useCallback(
-    (fromRect, kind) => {
+    (fromRect, kind, targetIndex = null) => {
       const zone = zoneRect(handZoneRef)
       if (!zone || !fromRect) return
-      const targetW = Math.min(zone.height * 0.72, 54)
-      const targetH = targetW * (TILE_H / TILE_W)
-      const cx = zone.left + zone.width / 2
-      const cy = zone.top + zone.height / 2
-      const dx = cx - (fromRect.left + fromRect.width / 2)
-      const dy = cy - (fromRect.top + fromRect.height / 2)
+      // 目标位置：手牌区里这张牌将要放入的那个格子，而不是整个手牌区的中点
+      let target = null
+      if (targetIndex != null) {
+        const slot = handZoneRef.current?.querySelector(`[data-hand-slot="${targetIndex}"]`)
+        if (slot) {
+          const r = slot.getBoundingClientRect()
+          target = { cx: r.left + r.width / 2, cy: r.top + r.height / 2, width: r.width }
+        }
+      }
+      if (!target) {
+        const targetW = Math.min(zone.height * 0.72, 54)
+        target = {
+          cx: zone.left + zone.width / 2,
+          cy: zone.top + zone.height / 2,
+          width: targetW,
+        }
+      }
+      const dx = target.cx - (fromRect.left + fromRect.width / 2)
+      const dy = target.cy - (fromRect.top + fromRect.height / 2)
       pushFlying([
         {
           mode: 'fly',
@@ -245,7 +259,7 @@ export default function App() {
           rect: fromRect,
           dx,
           dy,
-          scale: targetW / fromRect.width,
+          scale: target.width / fromRect.width,
         },
       ])
     },
@@ -292,6 +306,7 @@ export default function App() {
       const current = gameRef.current
       if (!current) return
       const rect = event.currentTarget.getBoundingClientRect()
+      const targetIndex = current.hand.length
       const res = clickTile(current, 'board', tile.id)
       if (!res.ok) {
         showToast(res.error)
@@ -301,6 +316,7 @@ export default function App() {
       flyToHand(
         { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
         tile.kind,
+        targetIndex,
       )
       if (melts.length) pushFlying(melts)
       finishIfWon(res.state, res.matches)
@@ -314,6 +330,7 @@ export default function App() {
       const current = gameRef.current
       if (!current) return
       const rect = event.currentTarget.getBoundingClientRect()
+      const targetIndex = current.hand.length
       const res = clickTile(current, 'discard', tile.id)
       if (!res.ok) {
         showToast(res.error)
@@ -323,6 +340,7 @@ export default function App() {
       flyToHand(
         { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
         tile.kind,
+        targetIndex,
       )
       if (melts.length) pushFlying(melts)
       finishIfWon(res.state, res.matches)
@@ -423,9 +441,11 @@ export default function App() {
     }
     const melts = collectMeltRects(res.matches)
     if (rect) {
+      const targetIndex = Math.min(current.hand.length, HAND_LIMIT - 1)
       flyToHand(
         { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
         res.drawn.kind,
+        targetIndex,
       )
     }
     if (melts.length) pushFlying(melts)

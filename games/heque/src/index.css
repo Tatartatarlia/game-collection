@@ -238,9 +238,9 @@ button {
 
 .board {
   position: relative;
-  width: min(100%, calc((100vh - 330px) * 0.932));
-  width: min(100%, calc((100dvh - 330px) * 0.932));
-  aspect-ratio: 6.3 / 6.76;
+  width: min(100%, calc((100vh - 300px) * 0.657));
+  width: min(100%, calc((100dvh - 300px) * 0.657));
+  aspect-ratio: 6.15 / 9.36;
   border-radius: 18px;
   background:
     radial-gradient(ellipse at 50% 30%, rgba(255, 203, 132, 0.1), transparent 62%),

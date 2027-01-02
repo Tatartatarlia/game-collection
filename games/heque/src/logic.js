@@ -6,7 +6,7 @@ export const DISCARD_LIMIT = 7
 export const ROUND_COUNTS = [45, 51, 57, 60, 63, 69]
 
 // 牌桌坐标范围（单位：牌宽），用于界面百分比定位
-export const LAYOUT_BOUNDS = { minX: 0, minY: 0, width: 6.3, height: 6.76 }
+export const LAYOUT_BOUNDS = { minX: 0, minY: 0, width: 6.15, height: 9.36 }
 
 const SUITS = ['wan', 'tong', 'tiao']
 const NUMERALS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九']
@@ -131,14 +131,12 @@ export function resolveMatches(hand) {
   return { hand: cur, matches }
 }
 
-// 牌桌布局模板：5 层，共 70 个槽位
+// 牌桌布局模板：两块错位叠放的矩形牌阵（6×7 底层 + 5×6 上层），共 72 个槽位。
+// 不像金字塔那样逐层收缩，上层牌错开半个牌位压在底层牌上，底层只在边缘和缝隙中露出。
 function buildTemplate() {
   const layers = [
-    { cols: 6, rows: 5, ox: 0, oy: 0 },
-    { cols: 5, rows: 4, ox: 0.5, oy: 0.5 },
-    { cols: 4, rows: 3, ox: 1, oy: 1 },
-    { cols: 3, rows: 2, ox: 1.5, oy: 1.5 },
-    { cols: 2, rows: 1, ox: 2, oy: 2 },
+    { cols: 6, rows: 7, ox: 0, oy: 0 },
+    { cols: 5, rows: 6, ox: 0.5, oy: 0.5 },
   ]
   const slots = []
   layers.forEach((cfg, layer) => {
@@ -146,8 +144,8 @@ function buildTemplate() {
       for (let c = 0; c < cfg.cols; c += 1) {
         slots.push({
           layer,
-          x: (c + cfg.ox) * 1.06,
-          y: (r + cfg.oy) * 1.36,
+          x: (c + cfg.ox) * 1.03,
+          y: (r + cfg.oy) * 1.34,
         })
       }
     }
@@ -155,16 +153,34 @@ function buildTemplate() {
   return slots
 }
 
+function pickSlots(slots, keep, nearest, rng) {
+  if (keep <= 0) return []
+  if (keep >= slots.length) return slots.map((s) => ({ ...s }))
+  const cx = slots.reduce((sum, s) => sum + s.x, 0) / slots.length
+  const cy = slots.reduce((sum, s) => sum + s.y, 0) / slots.length
+  return slots
+    .map((slot) => {
+      const d = (slot.x - cx) ** 2 + (slot.y - cy) ** 2
+      return { slot, score: d + rng() * 0.002 }
+    })
+    .sort((a, b) => (nearest ? a.score - b.score : b.score - a.score))
+    .slice(0, keep)
+    .map((entry) => ({ ...entry.slot }))
+}
+
+// 上层尽量铺满 5×6 的完整牌阵（开局即有一片亮起的牌），
+// 底层按数量从外圈往内保留，让暗牌作为边框和底垫露出，而不是金字塔式逐层收缩。
 export function chooseLayout(count, rng = Math.random) {
-  const live = buildTemplate()
-  const target = Math.max(3, Math.min(live.length, Math.round(count / 3) * 3))
-  while (live.length > target) {
-    const lit = live.filter((s) => !live.some((o) => o !== s && tileCovers(o, s)))
-    const pool = lit.length ? lit : live
-    const pick = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))]
-    live.splice(live.indexOf(pick), 1)
-  }
-  return live.map((s) => ({ ...s }))
+  const all = buildTemplate()
+  const target = Math.max(3, Math.min(all.length, Math.round(count / 3) * 3))
+  const baseSlots = all.filter((s) => s.layer === 0)
+  const upperSlots = all.filter((s) => s.layer === 1)
+  const upperCount = target > upperSlots.length ? upperSlots.length : Math.max(0, target - 3)
+  const baseCount = target - upperCount
+  return [
+    ...pickSlots(baseSlots, baseCount, false, rng),
+    ...pickSlots(upperSlots, upperCount, true, rng),
+  ]
 }
 
 // 计算一个合法的取牌顺序：每一步取出的牌都已无上方遮挡
