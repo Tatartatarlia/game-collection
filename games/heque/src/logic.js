@@ -218,17 +218,138 @@ export function pickMeld(used, rng = Math.random, sequenceWeight = 0.55) {
   return pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))]
 }
 
+// ---------- 互不干扰的牌组池 ----------
+// 一局的牌只由下面几种“牌组”组成，不同牌组之间互不影响：
+// 1. 顺子组：同花色连续的 3 个数字，每种数量相同（1~4 张）；
+// 2. 刻子组：单一种类 3 张（数字牌或字牌）。
+// 同一花色内，两个牌组之间必须至少隔开一个没有出现的数字，
+// 这样玩家不可能跨组凑出顺子，也就不可能留下永远无法消除的散牌。
+
+function shuffleArray(list, rng = Math.random) {
+  for (let i = list.length - 1; i > 0; i -= 1) {
+    const j = Math.min(i, Math.floor(rng() * (i + 1)))
+    const tmp = list[i]
+    list[i] = list[j]
+    list[j] = tmp
+  }
+  return list
+}
+
+// 统计某一花色在当前布局下所有合法的牌组组合
+function suitLayouts(suit, fixedRanks, rng) {
+  const results = []
+  const walk = (pos, blocks, tiles) => {
+    if (pos > 9) {
+      results.push({ tiles, blocks })
+      return
+    }
+    const choices = []
+    const cur = fixedRanks[pos] || 0
+    // 该数字不出现
+    if (cur === 0) choices.push({ type: 'skip' })
+    // 刻子组：3 张相同数字牌；后面一个数字必须空出来作为间隔
+    if (cur <= 3 && (pos + 1 > 9 || (fixedRanks[pos + 1] || 0) === 0)) {
+      const kind = `${suit}${pos}`
+      choices.push({
+        type: 'triplet',
+        tiles: 3,
+        next: pos + 2,
+        block: { type: 'triplet', m: 3, kinds: [{ kind, count: 3 }] },
+      })
+    }
+    // 顺子组：连续的 3 个数字，每种数量相同；后面一个数字必须空出来作为间隔
+    if (pos <= 7 && (pos + 3 > 9 || (fixedRanks[pos + 3] || 0) === 0)) {
+      const maxFixed = Math.max(cur, fixedRanks[pos + 1] || 0, fixedRanks[pos + 2] || 0)
+      for (let m = Math.max(1, maxFixed); m <= 4; m += 1) {
+        choices.push({
+          type: 'sequence',
+          tiles: 3 * m,
+          next: pos + 4,
+          block: {
+            type: 'sequence',
+            m,
+            kinds: [0, 1, 2].map((k) => ({ kind: `${suit}${pos + k}`, count: m })),
+          },
+        })
+      }
+    }
+    shuffleArray(choices, rng)
+    for (const ch of choices) {
+      if (ch.type === 'skip') walk(pos + 1, blocks, tiles)
+      else walk(ch.next, blocks.concat(ch.block), tiles + ch.tiles)
+    }
+  }
+  walk(1, [], 0)
+  return results
+}
+
+// 为包含固定牌（手牌 / 舍牌）在内的剩余牌量寻找一组互不干扰的牌组。
+// fixed 为各牌已有的张数，total 为剩余牌总数（必须能被 3 整除）。
+export function planBlocks(fixed, total, rng = Math.random) {
+  const units = []
+  for (const suit of SUITS) {
+    const ranks = {}
+    for (let r = 1; r <= 9; r += 1) ranks[r] = fixed[`${suit}${r}`] || 0
+    units.push(suitLayouts(suit, ranks, rng))
+  }
+  for (const h of HONORS) {
+    const c = fixed[h.kind] || 0
+    if (c > 3) {
+      units.push([])
+      continue
+    }
+    const block = { type: 'triplet', m: 3, kinds: [{ kind: h.kind, count: 3 }] }
+    const opts = c > 0 ? [{ tiles: 3, blocks: [block] }] : [{ tiles: 0, blocks: [] }, { tiles: 3, blocks: [block] }]
+    shuffleArray(opts, rng)
+    units.push(opts)
+  }
+  const memo = new Set()
+  const chosen = []
+  const dfs = (index, remaining) => {
+    if (remaining < 0) return false
+    if (index === units.length) return remaining === 0
+    const key = `${index}:${remaining}`
+    if (memo.has(key)) return false
+    for (const opt of units[index]) {
+      if (opt.tiles > remaining) continue
+      chosen.push(opt.blocks)
+      if (dfs(index + 1, remaining - opt.tiles)) return true
+      chosen.pop()
+    }
+    memo.add(key)
+    return false
+  }
+  if (!dfs(0, total)) return null
+  return chosen.flat()
+}
+
+// 一个牌组按三张一组拆成可依次点击消除的牌面序列
+function blockMeldKinds(block) {
+  if (block.type === 'triplet') {
+    const k = block.kinds[0].kind
+    return [k, k, k]
+  }
+  return block.kinds.map((item) => item.kind)
+}
+
+function blockToMelds(block) {
+  const meld = blockMeldKinds(block)
+  const times = block.type === 'sequence' ? block.m : 1
+  const melds = []
+  for (let i = 0; i < times; i += 1) melds.push(meld)
+  return melds
+}
+
 // 生成新的一局：保证不使用道具也能全部消除
 export function createNewGame({ count = 60, rng = Math.random } = {}) {
   const layout = chooseLayout(count, rng)
   const order = peelOrder(layout, rng)
-  const used = {}
+  const blocks = planBlocks({}, order.length, rng)
+  if (!blocks) throw new Error('无法生成可解的牌局')
+  const groups = shuffleArray(blocks.map((b) => blockToMelds(b)), rng)
   const kindsByOrder = []
-  for (let i = 0; i < order.length; i += 3) {
-    const meld = pickMeld(used, rng)
-    if (!meld) throw new Error('无法生成可解的牌局')
-    for (const k of meld) used[k] = (used[k] || 0) + 1
-    kindsByOrder.push(...meld)
+  for (const group of groups) {
+    for (const meld of group) kindsByOrder.push(...meld)
   }
   const orderSet = new Map()
   order.forEach((slot, i) => orderSet.set(slot, i))
@@ -340,108 +461,52 @@ export function useDraw(state) {
   return { ok: true, state: next, matches: resolved.matches, drawn, won: isWon(next) }
 }
 
-// 把固定牌（手牌 + 舍牌）拆成若干组，不足的牌由牌桌补上
-function planFixedGroups(fixedKinds, rng) {
-  const total = {}
-  for (const k of fixedKinds) total[k] = (total[k] || 0) + 1
-  const remaining = { ...total }
-  const added = {}
-  const groups = []
-  let nodes = 0
-  const hasRemaining = () => Object.values(remaining).some((v) => v > 0)
-  function dfs() {
-    nodes += 1
-    if (nodes > 30000) return false
-    if (!hasRemaining()) return true
-    const first = KIND_LIST.map((k) => k.kind).find((k) => remaining[k] > 0)
-    const info = KIND_MAP[first]
-    const options = []
-    {
-      const use = Math.min(3, remaining[first])
-      const needAdd = 3 - use
-      const usedTotal = (total[first] || 0) + (added[first] || 0)
-      if (usedTotal + needAdd <= 4) {
-        options.push({
-          fixedUse: { [first]: use },
-          add: needAdd ? [[first, needAdd]] : [],
-          addKinds: needAdd ? Array.from({ length: needAdd }, () => first) : [],
-        })
-      }
-    }
-    if (info.suit !== 'honor') {
-      for (let s = Math.max(1, info.rank - 2); s <= Math.min(7, info.rank); s += 1) {
-        const ks = [`${info.suit}${s}`, `${info.suit}${s + 1}`, `${info.suit}${s + 2}`]
-        const fixedUse = {}
-        const add = []
-        const addKinds = []
-        let ok = true
-        for (const k of ks) {
-          const use = remaining[k] > 0 ? 1 : 0
-          if (use) fixedUse[k] = 1
-          const need = 1 - use
-          if (need) {
-            const usedTotal = (total[k] || 0) + (added[k] || 0)
-            if (usedTotal + need > 4) {
-              ok = false
-              break
-            }
-            add.push([k, need])
-            addKinds.push(k)
-          }
-        }
-        if (ok) {
-          options.push({ fixedUse, add, addKinds })
-        }
-      }
-    }
-    options.sort((a, b) => a.addKinds.length - b.addKinds.length)
-    for (const opt of options) {
-      for (const [k, u] of Object.entries(opt.fixedUse)) remaining[k] -= u
-      for (const [k, n] of opt.add) added[k] = (added[k] || 0) + n
-      groups.push({ addKinds: opt.addKinds })
-      if (dfs()) return true
-      groups.pop()
-      for (const [k, n] of opt.add) added[k] -= n
-      for (const [k, u] of Object.entries(opt.fixedUse)) remaining[k] += u
-    }
-    return false
-  }
-  if (!dfs()) return null
-  const used = { ...total }
-  for (const [k, n] of Object.entries(added)) used[k] = (used[k] || 0) + n
-  return { groups, used }
-}
-
 // 洗牌：保留牌桌堆叠结构与手牌区 / 舍牌区，重新分配牌桌剩余牌面，
-// 并保证从当前状态仍能全部消除。
+// 仍然使用互不干扰的牌组池，保证洗牌后不会留下无法消除的散牌。
 export function useShuffle(state, rng = Math.random) {
   if (!state.items.shuffle) return { ok: false, error: '洗牌已用完', state }
   if (!state.board.length) return { ok: false, error: '牌桌上没有可洗的牌', state }
   const next = cloneState(state)
   const orderTiles = peelOrder(next.board, rng)
   const fixedKinds = [...next.hand, ...next.discard].map((t) => t.kind)
-  const plan = planFixedGroups(fixedKinds, rng)
-  if (!plan) return { ok: false, error: '当前状态无法洗牌', state }
+  const fixed = {}
+  for (const k of fixedKinds) fixed[k] = (fixed[k] || 0) + 1
+  const total = remainingTiles(state)
+  const blocks = planBlocks(fixed, total, rng)
+  if (!blocks) return { ok: false, error: '当前状态无法洗牌', state }
 
-  const used = { ...plan.used }
+  const handCounts = {}
+  for (const t of next.hand) handCounts[t.kind] = (handCounts[t.kind] || 0) + 1
+  const discardCounts = {}
+  for (const t of next.discard) discardCounts[t.kind] = (discardCounts[t.kind] || 0) + 1
+  const priority = (block) => {
+    let p = 0
+    for (const item of block.kinds) {
+      if (handCounts[item.kind]) p = Math.max(p, 2)
+      else if (discardCounts[item.kind]) p = Math.max(p, 1)
+    }
+    return p
+  }
+  const orderedBlocks = shuffleArray(blocks.slice(), rng)
+  orderedBlocks.sort((a, b) => priority(b) - priority(a))
+
+  // 从每个牌组的三张序列里把已经存在于手牌 / 舍牌区的牌扣掉，
+  // 剩下的牌面按依次可消除的顺序分配给牌桌。
+  const removeLeft = { ...fixed }
   const kindList = []
-  // 先用需要补牌最少的固定牌组，尽量避免手牌容量被临时占满
-  const orderedGroups = plan.groups
-    .slice()
-    .sort((a, b) => a.addKinds.length - b.addKinds.length)
-  for (const group of orderedGroups) {
-    for (const k of group.addKinds) kindList.push(k)
+  for (const block of orderedBlocks) {
+    for (const meld of blockToMelds(block)) {
+      for (const k of meld) {
+        if (removeLeft[k] > 0) {
+          removeLeft[k] -= 1
+          continue
+        }
+        kindList.push(k)
+      }
+    }
   }
-
-  const remainingBoard = orderTiles.length - kindList.length
-  if (remainingBoard < 0 || remainingBoard % 3 !== 0) {
+  if (kindList.length !== orderTiles.length) {
     return { ok: false, error: '当前状态无法洗牌', state }
-  }
-  for (let i = 0; i < remainingBoard; i += 3) {
-    const meld = pickMeld(used, rng)
-    if (!meld) return { ok: false, error: '无法生成可解的牌局', state }
-    for (const k of meld) used[k] = (used[k] || 0) + 1
-    kindList.push(...meld)
   }
   orderTiles.forEach((tile, i) => {
     tile.kind = kindList[i]

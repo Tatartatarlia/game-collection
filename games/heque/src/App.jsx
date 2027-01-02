@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import TileFace from './TileFace.jsx'
 import {
   DISCARD_LIMIT,
   HAND_LIMIT,
-  KIND_MAP,
   LAYOUT_BOUNDS,
   SAVE_KEY,
   TILE_H,
@@ -49,20 +49,6 @@ function saveGame(state) {
 
 function makeNewGame() {
   return createNewGame({ count: pickRoundCount() })
-}
-
-function TileFace({ kind }) {
-  const info = KIND_MAP[kind]
-  if (!info) return null
-  if (info.suit === 'honor') {
-    return <span className={`tile-honor honor-${info.kind}`}>{info.num}</span>
-  }
-  return (
-    <span className={`tile-face suit-${info.suit}`}>
-      <span className="tile-num">{info.num}</span>
-      <span className="tile-suit">{info.suitLabel}</span>
-    </span>
-  )
 }
 
 function BoardTile({ tile, lit, onClick }) {

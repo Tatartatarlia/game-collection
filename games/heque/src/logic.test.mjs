@@ -40,6 +40,39 @@ function totalByKind(state) {
   return counts
 }
 
+// 校验牌面只由互不干扰的牌组组成：
+// 同一花色里要么是一段连续的 3 个数字（每种张数相同），要么是孤立的 3 张刻子，
+// 牌组之间至少隔一个没出现的数字；字牌只能 3 张一组。
+function assertSafeCounts(counts, label) {
+  for (const suit of ['wan', 'tong', 'tiao']) {
+    const ranks = []
+    for (let r = 1; r <= 9; r += 1) ranks.push(counts[`${suit}${r}`] || 0)
+    let i = 0
+    while (i < 9) {
+      if (!ranks[i]) {
+        i += 1
+        continue
+      }
+      let j = i
+      while (j < 9 && ranks[j]) j += 1
+      const run = ranks.slice(i, j)
+      if (run.length === 1) {
+        assert.equal(run[0], 3, `${label} ${suit} 孤立数字牌应为 3 张刻子`)
+      } else if (run.length === 3) {
+        assert.ok(run.every((n) => n === run[0]), `${label} ${suit} 顺子组三种牌张数应相同`)
+        assert.ok(run[0] >= 1 && run[0] <= 4, `${label} ${suit} 顺子组张数应合法`)
+      } else {
+        assert.fail(`${label} ${suit} 牌组不合法: ${run.join(',')}`)
+      }
+      i = j
+    }
+  }
+  for (const h of ['east', 'south', 'west', 'north', 'zhong', 'fa', 'bai']) {
+    const n = counts[h] || 0
+    assert.ok(n === 0 || n === 3, `${label} 字牌 ${h} 应为 0 或 3 张`)
+  }
+}
+
 // 基础数据
 assert.equal(TILE_KINDS.length, 34)
 assert.equal(TILE_KINDS.filter((k) => k.suit === 'honor').length, 7)
@@ -98,6 +131,8 @@ for (const count of ROUND_COUNTS) {
     assert.equal(remainingTiles(game), count)
     const counts = totalByKind(game)
     for (const n of Object.values(counts)) assert.ok(n <= 4, '每种牌最多 4 张')
+    assertSafeCounts(counts, `count=${count} seed=${seed}`)
+    assert.ok(Object.keys(counts).length < TILE_KINDS.length, '每局只使用部分牌种')
     assert.deepEqual(game.items, { discard: true, shuffle: true, draw: true })
     assert.ok(game.board.some((t) => isTileLit(game.board, t)), '初始应有亮起的牌')
     assert.ok(game.board.some((t) => !isTileLit(game.board, t)), '初始应有被压住的暗牌')
@@ -259,6 +294,7 @@ for (const count of ROUND_COUNTS) {
   const counts = {}
   for (const t of r.state.board) counts[t.kind] = (counts[t.kind] || 0) + 1
   for (const n of Object.values(counts)) assert.ok(n <= 4)
+  assertSafeCounts(counts, '洗牌后')
   assert.ok(r.state.solution, '无固定牌时洗牌应给出可解顺序')
   let sim = r.state
   for (const id of r.state.solution) {
@@ -284,6 +320,7 @@ for (const count of ROUND_COUNTS) {
   assert.deepEqual(r.state.discard, discarded.discard)
   const counts = totalByKind(r.state)
   for (const n of Object.values(counts)) assert.ok(n <= 4)
+  assertSafeCounts(counts, '带固定牌洗牌后')
 }
 
 // 重置为同一初始布局

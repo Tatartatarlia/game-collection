@@ -294,63 +294,15 @@ button {
   -webkit-user-select: none;
 }
 
-.tile-face {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
+.tile-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.tile-num {
-  font-size: 44cqw;
+.tile-char {
+  font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', 'AR PL UKai CN', 'SimSun', 'Songti SC', serif;
   font-weight: 800;
-  line-height: 1;
-}
-
-.tile-suit {
-  margin-top: 3cqw;
-  font-size: 36cqw;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.suit-wan {
-  color: #b3281d;
-}
-
-.suit-tong {
-  color: #1f5fa8;
-}
-
-.suit-tiao {
-  color: #1c7a45;
-}
-
-.tile-honor {
-  font-size: 58cqw;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.honor-east,
-.honor-south,
-.honor-west,
-.honor-north {
-  color: #2a3550;
-}
-
-.honor-zhong {
-  color: #c2251b;
-}
-
-.honor-fa {
-  color: #1b7a45;
-}
-
-.honor-bai {
-  color: #34579a;
-  text-shadow: 0 0 1px rgba(52, 87, 154, 0.4);
 }
 
 .board-tile {
