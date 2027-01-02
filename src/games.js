@@ -181,4 +181,11 @@ export const games = [
     tag: '经营',
     accent: '#e86a92',
   },
+  {
+    id: 'heque',
+    title: '合雀牌',
+    blurb: '点击亮起的麻将凑成顺牌或刻牌，三张一组消除，清空所有雀牌即通关。进度会自动保存。',
+    tag: '消除',
+    accent: '#b84a32',
+  },
 ]
